@@ -33,4 +33,17 @@ urlpatterns = [
         views.internship_management_list,
         name='internship_management_list'
     ),
+    path(
+        'admin/internships/add/',
+        views.internship_create,
+        name='internship_create'
+    ),
+
+    path(
+        'admin/internships/<int:internship_id>/edit/',
+        views.internship_edit,
+        name='internship_edit'
+    ),
+    path('internships/', views.internship_list, name='internship_list'),
+    
 ]

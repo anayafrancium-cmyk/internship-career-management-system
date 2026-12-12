@@ -12,13 +12,6 @@ from django.db.models.deletion import ProtectedError
 from django.shortcuts import render, get_object_or_404, redirect
 from django.views.decorators.http import require_POST
 
-
-from .forms import (
-    ApplicationForm,
-    DepartmentForm,
-    ProgramForm,
-    CompanyForm,
-)
 from .models import (
     Application, ApplicationStatus, ApplicationStatusHistory,
     Company, Department, Internship, Program, Resume, Student,
@@ -358,4 +351,55 @@ def internship_management_list(request):
         request,
         'portal/admin/internships.html',
         {'internships': internships}
+    )
+
+
+
+# ---------- INTERNSHIP MANAGEMENT ----------
+
+@staff_member_required
+def internship_create(request):
+    if request.method == 'POST':
+        form = InternshipForm(request.POST)
+
+        if form.is_valid():
+            form.save()
+            messages.success(request, 'Internship registered successfully.')
+            return redirect('internship_management_list')
+
+    else:
+        form = InternshipForm()
+
+    return render(
+        request,
+        'portal/admin/internship_form.html',
+        {
+            'form': form,
+            'page_title': 'Add Internship',
+        }
+    )
+
+
+@staff_member_required
+def internship_edit(request, internship_id):
+    internship = get_object_or_404(Internship, id=internship_id)
+
+    if request.method == 'POST':
+        form = InternshipForm(request.POST, instance=internship)
+
+        if form.is_valid():
+            form.save()
+            messages.success(request, 'Internship updated successfully.')
+            return redirect('internship_management_list')
+
+    else:
+        form = InternshipForm(instance=internship)
+
+    return render(
+        request,
+        'portal/admin/internship_form.html',
+        {
+            'form': form,
+            'page_title': 'Edit Internship',
+        }
     )
