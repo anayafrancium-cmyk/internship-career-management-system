@@ -103,20 +103,63 @@ class Program(models.Model):
 
 
 
+
 class Student(models.Model):
     name = models.CharField(max_length=100)
     roll_no = models.CharField(max_length=20, unique=True)
     email = models.EmailField(unique=True)
+
+    first_name = models.CharField(max_length=50)
+    last_name = models.CharField(max_length=50)
+    phone = models.CharField(max_length=20, blank=True)
+
+    current_semester = models.PositiveSmallIntegerField(
+        default=1,
+        validators=[
+            MinValueValidator(1),
+            MaxValueValidator(12)
+        ]
+    )
+
     cgpa = models.DecimalField(
-        max_digits=3, decimal_places=2,  # e.g. 3.45
-        validators=[MinValueValidator(0), MaxValueValidator(4)])
-    program = models.ForeignKey(Program,on_delete=models.PROTECT)
+        max_digits=3,
+        decimal_places=2,
+        default=0,
+        validators=[
+            MinValueValidator(0),
+            MaxValueValidator(4)
+        ]
+    )
+
+    enrollment_year = models.PositiveSmallIntegerField(default=2026)
+    graduation_year = models.PositiveSmallIntegerField(default=2030)
+
+    program = models.ForeignKey(
+        Program,
+        on_delete=models.PROTECT
+    )
 
     class Meta:
         db_table = 'student'
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(cgpa__gte=0) & models.Q(cgpa__lte=4),
+                name='valid_student_cgpa'
+            ),
+            models.CheckConstraint(
+                condition=models.Q(current_semester__gte=1) &
+                models.Q(current_semester__lte=12),
+                name='valid_student_semester'
+            ),
+            models.CheckConstraint(
+                condition=models.Q(graduation_year__gte=models.F('enrollment_year')),
+                name='valid_student_graduation'
+            ),
+        ]
 
     def __str__(self):
         return self.roll_no + ' - ' + self.name
+
 
 
 # ---------- SKILL MANAGEMENT ----------
