@@ -1,7 +1,14 @@
 from django import forms
 from django.core.validators import FileExtensionValidator
 
-from .models import Department, Program, Student, Company, CompanyContact
+from .models import (
+    Department,
+    Program,
+    Student,
+    Company,
+    CompanyContact,
+    Internship,
+)
 
 MAX_RESUME_MB = 5
 
@@ -142,3 +149,60 @@ class CompanyContactForm(forms.ModelForm):
             'email': forms.EmailInput(attrs={'class': 'form-control'}),
             'phone': forms.TextInput(attrs={'class': 'form-control'}),
         }
+
+
+
+# ---------- INTERNSHIP MANAGEMENT FORMS ----------
+
+class InternshipForm(forms.ModelForm):
+
+    class Meta:
+        model = Internship
+        fields = [
+            'company',
+            'title',
+            'description',
+            'location',
+            'stipend',
+            'deadline',
+            'status',
+        ]
+
+        widgets = {
+            'company': forms.Select(
+                attrs={'class': 'form-select'}
+            ),
+            'title': forms.TextInput(
+                attrs={'class': 'form-control'}
+            ),
+            'description': forms.Textarea(
+                attrs={'class': 'form-control', 'rows': 4}
+            ),
+            'location': forms.TextInput(
+                attrs={'class': 'form-control'}
+            ),
+            'stipend': forms.NumberInput(
+                attrs={
+                    'class': 'form-control',
+                    'step': '0.01',
+                    'min': '0',
+                }
+            ),
+            'deadline': forms.DateInput(
+                attrs={
+                    'class': 'form-control',
+                    'type': 'date',
+                }
+            ),
+            'status': forms.Select(
+                attrs={'class': 'form-select'}
+            ),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+
+        self.fields['company'].queryset = (
+            Company.objects.all().order_by('name')
+        )
+        self.fields['company'].empty_label = 'Select a company'
