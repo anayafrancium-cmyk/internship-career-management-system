@@ -1,7 +1,7 @@
 from django import forms
 from django.core.validators import FileExtensionValidator
 
-from .models import Department, Program, Student
+from .models import Department, Program, Student, Company, CompanyContact
 
 MAX_RESUME_MB = 5
 
@@ -102,3 +102,43 @@ class ProgramForm(forms.ModelForm):
         self.fields['department'].label_from_instance = (
             lambda obj: obj.department_code
         )
+
+
+# ---------- COMPANY MANAGEMENT FORMS ----------
+
+class CompanyForm(forms.ModelForm):
+
+    class Meta:
+        model = Company
+        fields = [
+            'name',
+            'industry',
+            'website',
+            'address',
+        ]
+
+        widgets = {
+            'name': forms.TextInput(attrs={'class': 'form-control'}),
+            'industry': forms.TextInput(attrs={'class': 'form-control'}),
+            'website': forms.URLInput(attrs={'class': 'form-control'}),
+            'address': forms.Textarea(
+                attrs={'class': 'form-control', 'rows': 3}
+            ),
+        }
+
+
+class CompanyContactForm(forms.ModelForm):
+
+    class Meta:
+        model = CompanyContact
+        fields = [
+            'person_name',
+            'email',
+            'phone',
+        ]
+
+        widgets = {
+            'person_name': forms.TextInput(attrs={'class': 'form-control'}),
+            'email': forms.EmailInput(attrs={'class': 'form-control'}),
+            'phone': forms.TextInput(attrs={'class': 'form-control'}),
+        }

@@ -20,4 +20,10 @@ urlpatterns = [
     path('admin/programs/add/', views.program_create, name='program_create'),
     path('admin/programs/<int:program_id>/edit/', views.program_edit, name='program_edit'),
     path('admin/programs/<int:program_id>/delete/', views.program_delete, name='program_delete'),
+
+    # Company Management
+    path('admin/companies/', views.company_list, name='company_list'),
+    path('admin/companies/add/', views.company_create, name='company_create'),
+    path('admin/companies/<int:company_id>/edit/', views.company_edit, name='company_edit'),
+    
 ]

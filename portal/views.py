@@ -12,7 +12,12 @@ from django.db.models.deletion import ProtectedError
 from django.shortcuts import render, get_object_or_404, redirect
 from django.views.decorators.http import require_POST
 
-from .forms import ApplicationForm, DepartmentForm, ProgramForm
+from .forms import (
+    ApplicationForm,
+    DepartmentForm,
+    ProgramForm,
+    CompanyForm,
+)
 from .models import (
     Application, ApplicationStatus, ApplicationStatusHistory,
     Company, Department, Internship, Program, Resume, Student,
@@ -276,3 +281,54 @@ def program_delete(request, program_id):
         )
 
     return redirect('program_list')
+
+
+
+
+# ---------- COMPANY MANAGEMENT ----------
+
+@staff_member_required
+def company_list(request):
+    companies = Company.objects.all().order_by('name')
+
+    return render(request, 'portal/admin/companies.html', {
+        'companies': companies,
+    })
+
+
+@staff_member_required
+def company_create(request):
+    if request.method == 'POST':
+        form = CompanyForm(request.POST)
+
+        if form.is_valid():
+            form.save()
+            messages.success(request, 'Company registered successfully.')
+            return redirect('company_list')
+    else:
+        form = CompanyForm()
+
+    return render(request, 'portal/admin/company_form.html', {
+        'form': form,
+        'title': 'Register Company',
+    })
+
+
+@staff_member_required
+def company_edit(request, company_id):
+    company = get_object_or_404(Company, pk=company_id)
+
+    if request.method == 'POST':
+        form = CompanyForm(request.POST, instance=company)
+
+        if form.is_valid():
+            form.save()
+            messages.success(request, 'Company updated successfully.')
+            return redirect('company_list')
+    else:
+        form = CompanyForm(instance=company)
+
+    return render(request, 'portal/admin/company_form.html', {
+        'form': form,
+        'title': 'Edit Company',
+    })
