@@ -163,35 +163,72 @@ class Student(models.Model):
 
 
 # ---------- SKILL MANAGEMENT ----------
+
 class Skill(models.Model):
+
+    CATEGORY_CHOICES = [
+        ('TECHNICAL', 'Technical'),
+        ('TOOL', 'Tool'),
+        ('LANGUAGE', 'Language'),
+        ('SOFT', 'Soft Skill'),
+        ('DOMAIN', 'Domain'),
+    ]
+
     name = models.CharField(max_length=50, unique=True)
+
+    skill_category = models.CharField(
+        max_length=15,
+        choices=CATEGORY_CHOICES,
+        default='TECHNICAL'
+    )
 
     class Meta:
         db_table = 'skill'
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(
+                    skill_category__in=[
+                        'TECHNICAL',
+                        'TOOL',
+                        'LANGUAGE',
+                        'SOFT',
+                        'DOMAIN'
+                    ]
+                ),
+                name='valid_skill_category'
+            )
+        ]
 
     def __str__(self):
         return self.name
 
 
 class StudentSkill(models.Model):
-    # junction table: which student has which skill
+
     PROFICIENCY_CHOICES = [
         ('Beginner', 'Beginner'),
         ('Intermediate', 'Intermediate'),
         ('Advanced', 'Advanced'),
+        ('Expert', 'Expert'),
     ]
+
     student = models.ForeignKey(Student, on_delete=models.CASCADE)
     skill = models.ForeignKey(Skill, on_delete=models.CASCADE)
-    proficiency = models.CharField(max_length=15, choices=PROFICIENCY_CHOICES, default='Beginner')
+
+    proficiency = models.CharField(
+        max_length=15,
+        choices=PROFICIENCY_CHOICES,
+        default='Beginner'
+    )
 
     class Meta:
         db_table = 'student_skill'
         constraints = [
-    models.UniqueConstraint(
-        fields=['student', 'skill'],
-        name='unique_student_skill'
-    )
-]  # a student can't have the same skill twice
+            models.UniqueConstraint(
+                fields=['student', 'skill'],
+                name='unique_student_skill'
+            )
+        ]
 
     def __str__(self):
         return str(self.student) + ' -> ' + str(self.skill)
