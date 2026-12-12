@@ -25,5 +25,12 @@ urlpatterns = [
     path('admin/companies/', views.company_list, name='company_list'),
     path('admin/companies/add/', views.company_create, name='company_create'),
     path('admin/companies/<int:company_id>/edit/', views.company_edit, name='company_edit'),
-    
+
+
+    # Internship management
+    path(
+        'admin/internships/',
+        views.internship_management_list,
+        name='internship_management_list'
+    ),
 ]

@@ -1,23 +1,56 @@
+
 {% extends 'portal/base.html' %}
 
 {% block content %}
-<h1 class="mb-4">Open Internships</h1>
+<div class="container mt-4">
 
-{% if internships %}
-    {% for internship in internships %}
-    <div class="card mb-3">
-        <div class="card-body">
-            <h4 class="card-title">{{ internship.title }}</h4>
-            <h6 class="card-subtitle mb-2 text-muted">{{ internship.company.name }} - {{ internship.location }}</h6>
-            <p class="card-text">{{ internship.description|truncatewords:25 }}</p>
-            <p><strong>Deadline:</strong> {{ internship.deadline }}
-               | <strong>Stipend:</strong> {{ internship.stipend|default:"Not disclosed" }}</p>
-            <a class="btn btn-outline-primary btn-sm" href="{% url 'internship_detail' internship.id %}">Details</a>
-            <a class="btn btn-primary btn-sm" href="{% url 'apply' internship.id %}">Apply Now</a>
-        </div>
+    <h2>Internship Management</h2>
+
+    {% if internships %}
+    <div class="table-responsive">
+        <table class="table table-striped table-bordered">
+            <thead>
+                <tr>
+                    <th>Company</th>
+                    <th>Internship Title</th>
+                    <th>Location</th>
+                    <th>Stipend</th>
+                    <th>Deadline</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+
+            <tbody>
+                {% for internship in internships %}
+                <tr>
+                    <td>{{ internship.company.name }}</td>
+                    <td>{{ internship.title }}</td>
+                    <td>{{ internship.location }}</td>
+                    <td>
+                        {% if internship.stipend is not None %}
+                            {{ internship.stipend }}
+                        {% else %}
+                            Not specified
+                        {% endif %}
+                    </td>
+                    <td>{{ internship.deadline }}</td>
+                    <td>
+                        {% if internship.status == 'Open' %}
+                            <span class="badge bg-success">Open</span>
+                        {% else %}
+                            <span class="badge bg-secondary">Closed</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
     </div>
-    {% endfor %}
-{% else %}
-    <div class="alert alert-info">No open internships right now.</div>
-{% endif %}
+
+    {% else %}
+        <p>No internships have been registered yet.</p>
+    {% endif %}
+
+</div>
 {% endblock %}
+

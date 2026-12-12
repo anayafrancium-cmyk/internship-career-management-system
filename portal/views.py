@@ -12,6 +12,7 @@ from django.db.models.deletion import ProtectedError
 from django.shortcuts import render, get_object_or_404, redirect
 from django.views.decorators.http import require_POST
 
+
 from .forms import (
     ApplicationForm,
     DepartmentForm,
@@ -21,6 +22,13 @@ from .forms import (
 from .models import (
     Application, ApplicationStatus, ApplicationStatusHistory,
     Company, Department, Internship, Program, Resume, Student,
+)
+from .forms import (
+    ApplicationForm,
+    DepartmentForm,
+    ProgramForm,
+    CompanyForm,
+    InternshipForm,
 )
 
 
@@ -332,3 +340,22 @@ def company_edit(request, company_id):
         'form': form,
         'title': 'Edit Company',
     })
+
+
+
+# ---------- INTERNSHIP MANAGEMENT ----------
+
+@staff_member_required
+def internship_management_list(request):
+    internships = (
+        Internship.objects
+        .select_related('company')
+        .all()
+        .order_by('-deadline')
+    )
+
+    return render(
+        request,
+        'portal/admin/internships.html',
+        {'internships': internships}
+    )
