@@ -203,16 +203,38 @@ class Internship(models.Model):
 
 
 class InternshipSkill(models.Model):
-    # junction table: which skills an internship requires
-    internship = models.ForeignKey(Internship, on_delete=models.CASCADE)
-    skill = models.ForeignKey(Skill, on_delete=models.CASCADE)
+    IMPORTANCE_CHOICES = [
+        ('LOW', 'Low'),
+        ('MEDIUM', 'Medium'),
+        ('HIGH', 'High'),
+    ]
+
+    MANDATORY_CHOICES = [
+        ('Y', 'Yes'),
+        ('N', 'No'),
+    ]
+
+    internship = models.ForeignKey(
+        Internship,
+        on_delete=models.CASCADE
+    )
+    skill = models.ForeignKey(
+        Skill,
+        on_delete=models.CASCADE
+    )
+    importance_level = models.CharField(
+        max_length=10,
+        choices=IMPORTANCE_CHOICES
+    )
+    is_mandatory = models.CharField(
+        max_length=1,
+        choices=MANDATORY_CHOICES,
+        default='N'
+    )
 
     class Meta:
         db_table = 'internship_skill'
         unique_together = ('internship', 'skill')
-
-    def __str__(self):
-        return str(self.internship) + ' needs ' + str(self.skill)
 
 
 # ---------- APPLICATION MANAGEMENT ----------
