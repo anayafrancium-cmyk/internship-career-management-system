@@ -3,23 +3,26 @@ Views = the Python functions that run when someone opens a page.
 Each view receives the request, talks to the database if needed,
 and returns an HTML page.
 """
+
 import datetime
-
 from django.contrib import messages
+from django.contrib.admin.views.decorators import staff_member_required
 from django.db import IntegrityError, transaction
+from django.db.models.deletion import ProtectedError
 from django.shortcuts import render, get_object_or_404, redirect
+from django.views.decorators.http import require_POST
 
-from .forms import ApplicationForm
+from .forms import ApplicationForm, DepartmentForm, ProgramForm
 from .models import (
     Application, ApplicationStatus, ApplicationStatusHistory,
-    Company, Internship, Resume, Student,
+    Company, Department, Internship, Program, Resume, Student,
 )
 
 
 def _open_internships():
     """Internships that are marked Open AND whose deadline has not passed."""
     return Internship.objects.filter(
-        status='Open', deadline__gte=datetime.date.today())
+        status='Open', deadline__gte=datetime.date.today()) #The deadline must be greater than or equal to today's date.Here, __gte means greater than or equal to.
 
 
 def home(request):
@@ -123,3 +126,153 @@ def application_success(request):
     if application is None:
         return redirect('internship_list')
     return render(request, 'portal/success.html', {'application': application})
+
+
+# ==========================================================
+# ACADEMIC MANAGEMENT
+# ==========================================================
+
+
+# ---------------- DEPARTMENT VIEWS ----------------
+
+@staff_member_required
+def department_list(request):
+    departments = Department.objects.all().order_by('department_name')
+
+    return render(
+        request,
+        'portal/admin/departments.html',
+        {'departments': departments}
+    )
+
+
+@staff_member_required
+def department_create(request):
+    if request.method == 'POST':
+        form = DepartmentForm(request.POST)
+
+        if form.is_valid():
+            form.save()
+            messages.success(request, 'Department created successfully.')
+            return redirect('department_list')
+    else:
+        form = DepartmentForm()
+
+    return render(
+        request,
+        'portal/admin/department_form.html',
+        {'form': form, 'title': 'Add Department'}
+    )
+
+
+@staff_member_required
+def department_edit(request, department_id):
+    department = get_object_or_404(Department, pk=department_id)
+
+    if request.method == 'POST':
+        form = DepartmentForm(request.POST, instance=department)
+
+        if form.is_valid():
+            form.save()
+            messages.success(request, 'Department updated successfully.')
+            return redirect('department_list')
+    else:
+        form = DepartmentForm(instance=department)
+
+    return render(
+        request,
+        'portal/admin/department_form.html',
+        {'form': form, 'title': 'Edit Department'}
+    )
+
+
+@staff_member_required
+@require_POST
+def department_delete(request, department_id):
+    department = get_object_or_404(Department, pk=department_id)
+
+    try:
+        department.delete()
+        messages.success(request, 'Department deleted successfully.')
+    except ProtectedError:
+        messages.error(
+            request,
+            'This department cannot be deleted because it has associated programs.'
+        )
+
+    return redirect('department_list')
+
+
+# ---------------- PROGRAM VIEWS ----------------
+
+@staff_member_required
+def program_list(request):
+    programs = (
+        Program.objects
+        .select_related('department')
+        .all()
+        .order_by('department__department_name', 'program_name')
+    )
+
+    return render(
+        request,
+        'portal/admin/programs.html',
+        {'programs': programs}
+    )
+
+
+@staff_member_required
+def program_create(request):
+    if request.method == 'POST':
+        form = ProgramForm(request.POST)
+
+        if form.is_valid():
+            form.save()
+            messages.success(request, 'Program created successfully.')
+            return redirect('program_list')
+    else:
+        form = ProgramForm()
+
+    return render(
+        request,
+        'portal/admin/program_form.html',
+        {'form': form, 'title': 'Add Program'}
+    )
+
+
+@staff_member_required
+def program_edit(request, program_id):
+    program = get_object_or_404(Program, pk=program_id)
+
+    if request.method == 'POST':
+        form = ProgramForm(request.POST, instance=program)
+
+        if form.is_valid():
+            form.save()
+            messages.success(request, 'Program updated successfully.')
+            return redirect('program_list')
+    else:
+        form = ProgramForm(instance=program)
+
+    return render(
+        request,
+        'portal/admin/program_form.html',
+        {'form': form, 'title': 'Edit Program'}
+    )
+
+
+@staff_member_required
+@require_POST
+def program_delete(request, program_id):
+    program = get_object_or_404(Program, pk=program_id)
+
+    try:
+        program.delete()
+        messages.success(request, 'Program deleted successfully.')
+    except ProtectedError:
+        messages.error(
+            request,
+            'This program cannot be deleted because students are associated with it.'
+        )
+
+    return redirect('program_list')

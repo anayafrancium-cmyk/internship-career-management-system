@@ -12,11 +12,23 @@
     <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
         <div class="container">
             <a class="navbar-brand" href="{% url 'home' %}">Internship Portal</a>
+
             <div class="navbar-nav">
                 <a class="nav-link" href="{% url 'home' %}">Home</a>
                 <a class="nav-link" href="{% url 'internship_list' %}">Internships</a>
-                <a class="nav-link" href="{% url 'admin:index' %}">Admin Login</a>
+
+                {% if request.user.is_staff %}
+                <a class="nav-link" href="{% url 'department_list' %}">
+                    Departments
+                </a>
+                <a class="nav-link" href="{% url 'program_list' %}">
+                    Programs
+                </a>
+                {% endif %}
+
+                <a class="nav-link" href="{% url 'admin:index' %}">Admin Panel</a>
             </div>
+
         </div>
     </nav>
 

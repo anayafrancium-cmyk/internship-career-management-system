@@ -1,7 +1,7 @@
 from django import forms
 from django.core.validators import FileExtensionValidator
 
-from .models import Student
+from .models import Department, Program, Student
 
 MAX_RESUME_MB = 5
 
@@ -28,3 +28,77 @@ class ApplicationForm(forms.Form):
         if f and f.size > MAX_RESUME_MB * 1024 * 1024:
             raise forms.ValidationError(f'Resume must be under {MAX_RESUME_MB} MB.')
         return f
+
+
+
+
+# ---------- ACADEMIC MANAGEMENT FORMS ----------
+
+
+class DepartmentForm(forms.ModelForm):
+
+    class Meta:
+        model = Department
+        fields = [
+            'department_name',
+            'department_code'
+        ]
+
+        widgets = {
+            'department_name': forms.TextInput(
+                attrs={'class': 'form-control'}
+            ),
+            'department_code': forms.TextInput(
+                attrs={'class': 'form-control'}
+            ),
+        }
+
+
+
+
+
+class ProgramForm(forms.ModelForm):
+
+    department = forms.ModelChoiceField(
+        queryset=Department.objects.all().order_by('department_code'),
+        empty_label='Select department code',
+        label='Department Code',
+        widget=forms.Select(attrs={'class': 'form-select'}),
+    )
+
+    class Meta:
+        model = Program
+        fields = [
+            'department',
+            'program_name',
+            'program_code',
+            'degree_level',
+            'duration_years'
+        ]
+
+        widgets = {
+            'program_name': forms.TextInput(
+                attrs={'class': 'form-control'}
+            ),
+            'program_code': forms.TextInput(
+                attrs={'class': 'form-control'}
+            ),
+            'degree_level': forms.Select(
+                attrs={'class': 'form-select'}
+            ),
+            'duration_years': forms.NumberInput(
+                attrs={
+                    'class': 'form-control',
+                    'step': '0.5',
+                    'min': '1',
+                    'max': '7'
+                }
+            ),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+
+        self.fields['department'].label_from_instance = (
+            lambda obj: obj.department_code
+        )

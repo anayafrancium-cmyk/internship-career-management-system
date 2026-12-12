@@ -1,0 +1,99 @@
+
+{% extends 'portal/base.html' %}
+
+{% block title %}{{ title }} | Internship Portal{% endblock %}
+
+{% block content %}
+
+<div class="row justify-content-center">
+    <div class="col-md-8">
+
+        <div class="card shadow-sm">
+            <div class="card-header bg-dark text-white">
+                <h4 class="mb-0">{{ title }}</h4>
+            </div>
+
+            <div class="card-body">
+
+                <form method="POST">
+                    {% csrf_token %}
+
+                    {{ form.non_field_errors }}
+
+                    <div class="mb-3">
+    <label class="form-label" for="{{ form.department.id_for_label }}">
+        Department Code
+    </label>
+
+    <p class="text-muted small mb-1">
+        DEBUG: {{ form.department.field.label }}
+    </p>
+
+    {% for value, label in form.department.field.choices %}
+        <p class="text-muted small mb-1">{{ value }} - {{ label }}</p>
+    {% endfor %}
+
+    {{ form.department }}
+
+    <div class="text-danger small">
+        {{ form.department.errors }}
+    </div>
+</div>
+
+                    <div class="mb-3">
+                        <label class="form-label" for="{{ form.program_name.id_for_label }}">
+                            Program Name
+                        </label>
+                        {{ form.program_name }}
+                        <div class="text-danger small">
+                            {{ form.program_name.errors }}
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label" for="{{ form.program_code.id_for_label }}">
+                            Program Code
+                        </label>
+                        {{ form.program_code }}
+                        <div class="text-danger small">
+                            {{ form.program_code.errors }}
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label" for="{{ form.degree_level.id_for_label }}">
+                            Degree Level
+                        </label>
+                        {{ form.degree_level }}
+                        <div class="text-danger small">
+                            {{ form.degree_level.errors }}
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label" for="{{ form.duration_years.id_for_label }}">
+                            Duration (Years)
+                        </label>
+                        {{ form.duration_years }}
+                        <div class="text-danger small">
+                            {{ form.duration_years.errors }}
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary">
+                        Save Program
+                    </button>
+
+                    <a href="{% url 'program_list' %}" class="btn btn-secondary">
+                        Cancel
+                    </a>
+
+                </form>
+
+            </div>
+        </div>
+
+    </div>
+</div>
+
+{% endblock %}

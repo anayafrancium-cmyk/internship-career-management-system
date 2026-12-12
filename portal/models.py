@@ -1,5 +1,5 @@
 """
-All 15 tables from our proposal, as Python classes.
+All 16 tables from our proposal, as Python classes.
 
 Learning note: each class below = one table in Oracle. Each variable inside
 a class = one column. 'ForeignKey' = a link to another table (like the
@@ -9,28 +9,98 @@ from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 
-
 # ---------- ACADEMIC MANAGEMENT ----------
+
+
 class Department(models.Model):
-    name = models.CharField(max_length=100, unique=True)
+    department_name = models.CharField(
+        max_length=100,
+    )
+
+    department_code = models.CharField(
+        max_length=10,
+        unique=True
+    )
 
     class Meta:
         db_table = 'department'
 
     def __str__(self):
-        return self.name
+        return self.department_name
+
+
+
 
 
 class Program(models.Model):
-    name = models.CharField(max_length=100)
-    department = models.ForeignKey(Department, on_delete=models.PROTECT)
-    duration_years = models.IntegerField(default=4)
+
+    DEGREE_LEVEL_CHOICES = [
+        ('BACHELORS', 'Bachelors'),
+        ('MASTERS', 'Masters'),
+        ('PHD', 'PhD'),
+    ]
+
+    department = models.ForeignKey(
+        Department,
+        on_delete=models.PROTECT,
+        related_name='programs'
+    )
+
+    program_name = models.CharField(max_length=100)
+
+    program_code = models.CharField(
+        max_length=10,
+        unique=True
+    )
+
+    degree_level = models.CharField(
+        max_length=15,
+        choices=DEGREE_LEVEL_CHOICES
+    )
+
+    duration_years = models.DecimalField(
+        max_digits=2,
+        decimal_places=1,
+        validators=[
+            MinValueValidator(1),
+            MaxValueValidator(7)
+        ]
+    )
 
     class Meta:
         db_table = 'program'
 
+        constraints = [
+            models.UniqueConstraint(
+                fields=['department', 'program_name'],
+                name='uq_program_dept_name'
+            ),
+
+            models.CheckConstraint(
+                condition=models.Q(
+                    degree_level__in=[
+                        'BACHELORS',
+                        'MASTERS',
+                        'PHD'
+                    ]
+                ),
+                name='valid_program_degree_level'
+            ),
+
+            models.CheckConstraint(
+                condition=(
+                    models.Q(duration_years__gte=1) &
+                    models.Q(duration_years__lte=7)
+                ),
+                name='valid_program_duration'
+            ),
+        ]
+
     def __str__(self):
-        return self.name
+        return self.program_name
+
+
+
 
 
 class Student(models.Model):
@@ -40,7 +110,7 @@ class Student(models.Model):
     cgpa = models.DecimalField(
         max_digits=3, decimal_places=2,  # e.g. 3.45
         validators=[MinValueValidator(0), MaxValueValidator(4)])
-    program = models.ForeignKey(Program, on_delete=models.PROTECT)
+    program = models.ForeignKey(Program,on_delete=models.PROTECT)
 
     class Meta:
         db_table = 'student'
@@ -73,7 +143,12 @@ class StudentSkill(models.Model):
 
     class Meta:
         db_table = 'student_skill'
-        unique_together = ('student', 'skill')  # a student can't have the same skill twice
+        constraints = [
+    models.UniqueConstraint(
+        fields=['student', 'skill'],
+        name='unique_student_skill'
+    )
+]  # a student can't have the same skill twice
 
     def __str__(self):
         return str(self.student) + ' -> ' + str(self.skill)
@@ -83,7 +158,7 @@ class StudentSkill(models.Model):
 class Company(models.Model):
     name = models.CharField(max_length=100, unique=True)
     industry = models.CharField(max_length=100)
-    website = models.CharField(max_length=200, blank=True)
+    website = models.URLField(max_length=200, blank=True)
     address = models.TextField(blank=True)
 
     class Meta:
@@ -156,10 +231,12 @@ class Resume(models.Model):
 
 class ApplicationStatus(models.Model):
     # lookup table: the possible stages of an application
-    name = models.CharField(max_length=30, unique=True)  # Submitted, Shortlisted, ...
+    name = models.CharField(max_length=30, unique=True)
 
     class Meta:
         db_table = 'application_status'
+        verbose_name = "Status"
+        verbose_name_plural = "Statuses"
 
     def __str__(self):
         return self.name
@@ -172,6 +249,14 @@ class Application(models.Model):
     cover_letter = models.TextField(blank=True)
     applied_at = models.DateTimeField(auto_now_add=True)
 
+    @property
+    def current_status(self):
+        latest = self.status_history.order_by(
+        '-changed_at',
+        '-id'
+    ).first()
+        return latest.status.name if latest else 'Not Reviewed'
+    
     class Meta:
         db_table = 'application'
         unique_together = ('student', 'internship')  # prevents duplicate applications!
@@ -189,6 +274,7 @@ class ApplicationStatusHistory(models.Model):
 
     class Meta:
         db_table = 'application_status_history'
+        verbose_name_plural = "Application Status Histories"
         ordering = ['changed_at', 'id']
 
     def __str__(self):

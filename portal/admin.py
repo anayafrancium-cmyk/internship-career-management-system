@@ -58,6 +58,28 @@ class PlacementAdmin(admin.ModelAdmin):
     list_filter = ('status',)
 
 
-for model in (Department, Program, Skill, StudentSkill, Company, CompanyContact,
+@admin.register(Program)
+class ProgramAdmin(admin.ModelAdmin):
+    autocomplete_fields = ()
+
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        if db_field.name == "department":
+            kwargs["queryset"] = Department.objects.all().order_by(
+                'department_code'
+            )
+
+            field = super().formfield_for_foreignkey(
+                db_field, request, **kwargs
+            )
+
+            field.label_from_instance = lambda obj: obj.department_code
+            return field
+
+        return super().formfield_for_foreignkey(
+            db_field, request, **kwargs
+        )
+
+
+for model in (Department, Skill, StudentSkill, Company, CompanyContact,
               InternshipSkill, Resume, ApplicationStatus, ApplicationStatusHistory):
     admin.site.register(model)

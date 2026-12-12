@@ -3,11 +3,12 @@ Django settings for Student Internship & Career Management System.
 
 IMPORTANT: scroll to DATABASES and put your Oracle XE password in PASSWORD.
 """
-
+from dotenv import load_dotenv
 from pathlib import Path
 import os
 
 BASE_DIR = Path(__file__).resolve().parent.parent
+load_dotenv(BASE_DIR / '.env', override=True)
 
 # Secrets come from environment variables (never commit real passwords).
 # The fallback key below is for local development ONLY.
@@ -57,15 +58,7 @@ TEMPLATES = [
 
 WSGI_APPLICATION = 'internship_system.wsgi.application'
 
-# ---------------------------------------------------------------
-# ORACLE DATABASE - configured through environment variables
-#   ORACLE_USER      (required)
-#   ORACLE_PASSWORD  (required)
-#   ORACLE_DSN       (default 127.0.0.1:1521/XE)
-#   ORACLE_THICK=1   (needed for older Oracle versions, e.g. XE 11g; requires
-#                     Oracle Instant Client. Better: use Oracle XE 21c.)
-# Windows cmd example:  set ORACLE_USER=Sarim  &  set ORACLE_PASSWORD=...
-# ---------------------------------------------------------------
+
 _db_options = {}
 if os.environ.get('ORACLE_THICK') == '1':
     _db_options['use_thick_mode'] = True
