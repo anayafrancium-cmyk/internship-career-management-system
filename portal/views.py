@@ -14,7 +14,7 @@ from django.views.decorators.http import require_POST
 
 from .models import (
     Application, ApplicationStatus, ApplicationStatusHistory,
-    Company, Department, Internship, Program, Resume, Student,
+    Company, Department, Internship, InternshipSkill, Program, Resume, Student,
 )
 from .forms import (
     ApplicationForm,
@@ -133,6 +133,19 @@ def application_success(request):
         return redirect('internship_list')
     return render(request, 'portal/success.html', {'application': application})
 
+def internship_list(request):
+    internships = (
+        Internship.objects
+        .select_related('company')
+        .filter(status='Open', deadline__gte=datetime.date.today())
+        .order_by('deadline')
+    )
+
+    return render(
+        request,
+        'portal/internships.html',
+        {'internships': internships}
+    )
 
 # ==========================================================
 # ACADEMIC MANAGEMENT
@@ -357,14 +370,48 @@ def internship_management_list(request):
 
 # ---------- INTERNSHIP MANAGEMENT ----------
 
+def save_internship_skills(form, internship):
+    selected_skill_ids = []
+
+    for skill in form.skill_options:
+        if form.cleaned_data.get(f'skill_{skill.pk}'):
+            selected_skill_ids.append(skill.pk)
+
+            InternshipSkill.objects.update_or_create(
+                internship=internship,
+                skill=skill,
+                defaults={
+                    'importance_level': form.cleaned_data[
+                        f'importance_{skill.pk}'
+                    ],
+                    'is_mandatory': form.cleaned_data[
+                        f'mandatory_{skill.pk}'
+                    ],
+                }
+            )
+
+    InternshipSkill.objects.filter(
+        internship=internship
+    ).exclude(
+        skill_id__in=selected_skill_ids
+    ).delete()
+
+
+
 @staff_member_required
 def internship_create(request):
     if request.method == 'POST':
         form = InternshipForm(request.POST)
 
         if form.is_valid():
-            form.save()
-            messages.success(request, 'Internship registered successfully.')
+            with transaction.atomic():
+                internship = form.save()
+                save_internship_skills(form, internship)
+
+            messages.success(
+                request,
+                'Internship registered successfully.'
+            )
             return redirect('internship_management_list')
 
     else:
@@ -388,8 +435,14 @@ def internship_edit(request, internship_id):
         form = InternshipForm(request.POST, instance=internship)
 
         if form.is_valid():
-            form.save()
-            messages.success(request, 'Internship updated successfully.')
+            with transaction.atomic():
+                internship = form.save()
+                save_internship_skills(form, internship)
+
+            messages.success(
+                request,
+                'Internship updated successfully.'
+            )
             return redirect('internship_management_list')
 
     else:

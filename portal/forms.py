@@ -8,6 +8,8 @@ from .models import (
     Company,
     CompanyContact,
     Internship,
+    InternshipSkill,
+    Skill,
 )
 
 MAX_RESUME_MB = 5
@@ -154,6 +156,7 @@ class CompanyContactForm(forms.ModelForm):
 
 # ---------- INTERNSHIP MANAGEMENT FORMS ----------
 
+
 class InternshipForm(forms.ModelForm):
 
     class Meta:
@@ -169,34 +172,19 @@ class InternshipForm(forms.ModelForm):
         ]
 
         widgets = {
-            'company': forms.Select(
-                attrs={'class': 'form-select'}
-            ),
-            'title': forms.TextInput(
-                attrs={'class': 'form-control'}
-            ),
+            'company': forms.Select(attrs={'class': 'form-select'}),
+            'title': forms.TextInput(attrs={'class': 'form-control'}),
             'description': forms.Textarea(
                 attrs={'class': 'form-control', 'rows': 4}
             ),
-            'location': forms.TextInput(
-                attrs={'class': 'form-control'}
-            ),
+            'location': forms.TextInput(attrs={'class': 'form-control'}),
             'stipend': forms.NumberInput(
-                attrs={
-                    'class': 'form-control',
-                    'step': '0.01',
-                    'min': '0',
-                }
+                attrs={'class': 'form-control', 'step': '0.01', 'min': '0'}
             ),
             'deadline': forms.DateInput(
-                attrs={
-                    'class': 'form-control',
-                    'type': 'date',
-                }
+                attrs={'class': 'form-control', 'type': 'date'}
             ),
-            'status': forms.Select(
-                attrs={'class': 'form-select'}
-            ),
+            'status': forms.Select(attrs={'class': 'form-select'}),
         }
 
     def __init__(self, *args, **kwargs):
@@ -206,3 +194,66 @@ class InternshipForm(forms.ModelForm):
             Company.objects.all().order_by('name')
         )
         self.fields['company'].empty_label = 'Select a company'
+
+        self.skill_options = Skill.objects.all().order_by('name')
+
+        existing_assignments = {}
+
+        if self.instance.pk:
+            existing_assignments = {
+                assignment.skill_id: assignment
+                for assignment in InternshipSkill.objects.filter(
+                    internship=self.instance
+                )
+            }
+
+        self.skill_rows = []
+
+        for skill in self.skill_options:
+            assignment = existing_assignments.get(skill.pk)
+
+            skill_field = f'skill_{skill.pk}'
+            importance_field = f'importance_{skill.pk}'
+            mandatory_field = f'mandatory_{skill.pk}'
+
+            self.fields[skill_field] = forms.BooleanField(
+                required=False,
+                label=skill.name,
+                initial=assignment is not None,
+            )
+
+            self.fields[importance_field] = forms.ChoiceField(
+                choices=InternshipSkill.IMPORTANCE_CHOICES,
+                initial=(
+                    assignment.importance_level
+                    if assignment else 'MEDIUM'
+                ),
+                widget=forms.Select(attrs={'class': 'form-select'}),
+            )
+
+            self.fields[mandatory_field] = forms.ChoiceField(
+                choices=InternshipSkill.MANDATORY_CHOICES,
+                initial=(
+                    assignment.is_mandatory
+                    if assignment else 'N'
+                ),
+                widget=forms.Select(attrs={'class': 'form-select'}),
+            )
+
+            self.skill_rows.append({
+                'skill': skill,
+                'checkbox': self[skill_field],
+                'importance': self[importance_field],
+                'mandatory': self[mandatory_field],
+            })
+
+        ordered_fields = list(self.Meta.fields)
+
+        for skill in self.skill_options:
+            ordered_fields.extend([
+                f'skill_{skill.pk}',
+                f'importance_{skill.pk}',
+                f'mandatory_{skill.pk}',
+            ])
+
+        self.order_fields(ordered_fields)
