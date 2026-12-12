@@ -44,6 +44,6 @@ urlpatterns = [
         views.internship_edit,
         name='internship_edit'
     ),
-    path('internships/', views.internship_list, name='internship_list'),
+    
     
 ]
