@@ -38,6 +38,23 @@
                     Sign In
                 </button>
             </form>
+
+            <hr class="my-4">
+            <p class="small text-muted mb-2">New organization account?</p>
+            <div class="d-grid gap-2">
+                <a class="btn btn-outline-primary"
+                   href="{% url 'company_register' %}">
+                    Register a company
+                </a>
+                <a class="btn btn-outline-primary"
+                   href="{% url 'department_access_request' %}">
+                    Request department access
+                </a>
+            </div>
+            <p class="small text-muted mt-3 mb-0">
+                Student accounts are provisioned through the university.
+                Contact your department for student account activation.
+            </p>
         </div>
     </div>
 </div>

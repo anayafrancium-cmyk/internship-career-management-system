@@ -21,6 +21,23 @@ urlpatterns = [
     ),
     path('logout/', LogoutView.as_view(), name='logout'),
 
+    # Organization onboarding
+    path(
+        'register/company/',
+        views.company_register,
+        name='company_register',
+    ),
+    path(
+        'request/department-access/',
+        views.department_access_request,
+        name='department_access_request',
+    ),
+    path(
+        'organization/status/',
+        views.organization_status,
+        name='organization_status',
+    ),
+
     # Public internship pages
     path('internships/', views.internship_list, name='internship_list'),
     path('internships/<int:internship_id>/', views.internship_detail, name='internship_detail'),

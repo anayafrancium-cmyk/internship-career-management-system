@@ -379,6 +379,13 @@
 
             <div class="navbar-nav ms-lg-auto align-items-lg-center">
                 {% if request.user.is_authenticated %}
+                    {% if icms_role == 'unassigned' %}
+                        {% if request.user.company_profile or request.user.department_profile %}
+                            <a class="nav-link" href="{% url 'organization_status' %}">
+                                Verification status
+                            </a>
+                        {% endif %}
+                    {% endif %}
                     <span class="nav-link text-white-50">
                         {{ request.user.get_username }}
                     </span>

@@ -5,6 +5,10 @@ and returns an HTML page.
 """
 
 import datetime
+
+from django.contrib.auth import get_user_model
+from django.contrib.auth.decorators import login_required
+from django.db import IntegrityError, transaction
 from django.contrib import messages
 from .permissions import  role_required, system_admin_required
 from django.contrib.auth.decorators import login_required
@@ -60,6 +64,8 @@ from .forms import (
     InterviewForm,
     OfferForm,
     PlacementForm,
+    CompanyRegistrationForm,
+    DepartmentAccessRequestForm,
 )
 
 
@@ -70,8 +76,173 @@ def _open_internships():
         deadline__gte=datetime.date.today()
     )
 
+
+def _registration_redirect_if_authenticated(request):
+    if request.user.is_authenticated:
+        return redirect('home')
+    return None
+
+
+def company_register(request):
+    """Create a company login and a pending company profile."""
+    response = _registration_redirect_if_authenticated(request)
+    if response:
+        return response
+
+    if request.method == 'POST':
+        form = CompanyRegistrationForm(request.POST)
+
+        if form.is_valid():
+            try:
+                with transaction.atomic():
+                    User = get_user_model()
+                    user = User.objects.create_user(
+                        username=form.cleaned_data['username'],
+                        email=form.cleaned_data['company_email'],
+                        password=form.cleaned_data['password1'],
+                    )
+
+                    company = form.save(commit=False)
+                    company.user = user
+                    company.verification_status = 'PENDING'
+                    company.save()
+
+                messages.success(
+                    request,
+                    'Company registration submitted. Sign in to check your '
+                    'verification status. Portal access begins after admin approval.',
+                )
+                return redirect('login')
+
+            except IntegrityError:
+                form.add_error(
+                    None,
+                    'The company name, email, or username is already registered. '
+                    'Please review your details.',
+                )
+    else:
+        form = CompanyRegistrationForm()
+
+    return render(
+        request,
+        'portal/register_company.html',
+        {'form': form},
+    )
+
+
+def department_access_request(request):
+    """Request access to an existing department without creating duplicates."""
+    response = _registration_redirect_if_authenticated(request)
+    if response:
+        return response
+
+    if request.method == 'POST':
+        form = DepartmentAccessRequestForm(request.POST)
+
+        if form.is_valid():
+            try:
+                with transaction.atomic():
+                    department = (
+                        Department.objects.select_for_update()
+                        .get(pk=form.cleaned_data['department'].pk)
+                    )
+
+                    # Recheck ownership inside the transaction.
+                    if department.user_id is not None:
+                        form.add_error(
+                            'department',
+                            'This department already has a representative.',
+                        )
+                    else:
+                        User = get_user_model()
+                        user = User.objects.create_user(
+                            username=form.cleaned_data['username'],
+                            email=form.cleaned_data['email'],
+                            password=form.cleaned_data['password1'],
+                        )
+
+                        department.user = user
+                        department.verification_status = 'PENDING'
+                        department.save(
+                            update_fields=['user', 'verification_status']
+                        )
+
+                if not form.errors:
+                    messages.success(
+                        request,
+                        'Your department access request has been submitted. '
+                        'Sign in to check its verification status.',
+                    )
+                    return redirect('login')
+
+            except Department.DoesNotExist:
+                form.add_error(
+                    'department',
+                    'This department is no longer available for access requests.',
+                )
+            except IntegrityError:
+                form.add_error(
+                    None,
+                    'The username or email is already registered, or this '
+                    'department has just been assigned. Please review your details.',
+                )
+    else:
+        form = DepartmentAccessRequestForm()
+
+    return render(
+        request,
+        'portal/request_department_access.html',
+        {'form': form},
+    )
+
+
+@login_required
+def organization_status(request):
+    """Show the verification state of the signed-in organization account."""
+    company = Company.objects.filter(user=request.user).first()
+    department = Department.objects.filter(user=request.user).first()
+
+    # A user must never use this page to bypass role-conflict handling.
+    if company and department:
+        return render(
+            request,
+            'portal/organization_status.html',
+            {'conflicted': True},
+            status=403,
+        )
+
+    organization = company or department
+
+    if organization is None:
+        return redirect('home')
+
+    organization_type = 'Company' if company else 'Department'
+    organization_name = company.name if company else department.department_name
+
+    return render(
+        request,
+        'portal/organization_status.html',
+        {
+            'organization': organization,
+            'organization_type': organization_type,
+            'organization_name': organization_name,
+            'verification_status': organization.verification_status,
+        },
+    )
+
+
 def home(request):
     """Home page with a few summary numbers."""
+    if request.user.is_authenticated:
+        company = Company.objects.filter(user=request.user).first()
+        department = Department.objects.filter(user=request.user).first()
+
+        if company and company.verification_status != 'APPROVED':
+            return redirect('organization_status')
+
+        if department and department.verification_status != 'APPROVED':
+            return redirect('organization_status')
+
     context = {
         'total_students': Student.objects.count(),
         'total_companies': Company.objects.count(),

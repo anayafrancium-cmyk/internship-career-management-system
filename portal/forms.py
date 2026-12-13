@@ -3,6 +3,7 @@ import datetime
 from django import forms
 from django.contrib.auth.forms import AuthenticationForm
 from django.contrib.auth.models import User
+from django.contrib.auth.password_validation import validate_password
 from django.core.validators import FileExtensionValidator
 
 from .models import (
@@ -908,6 +909,160 @@ class PlacementForm(forms.ModelForm):
             self.add_error(
                 'end_date',
                 'An end date is required for completed placements.',
+            )
+
+        return cleaned
+
+# ==========================================================
+# PUBLIC ORGANIZATION ONBOARDING
+# ==========================================================
+
+class CompanyRegistrationForm(forms.ModelForm):
+    username = forms.CharField(
+        max_length=150,
+        label='Login username',
+        widget=forms.TextInput(attrs={
+            'class': 'form-control',
+            'placeholder': 'Choose a username',
+        }),
+    )
+    password1 = forms.CharField(
+        min_length=8,
+        label='Password',
+        widget=forms.PasswordInput(attrs={'class': 'form-control'}),
+    )
+    password2 = forms.CharField(
+        min_length=8,
+        label='Confirm password',
+        widget=forms.PasswordInput(attrs={'class': 'form-control'}),
+    )
+
+    class Meta:
+        model = Company
+        fields = [
+            'name',
+            'industry',
+            'company_email',
+            'website',
+            'location',
+            'address',
+            'company_size',
+        ]
+        widgets = {
+            'name': forms.TextInput(attrs={'class': 'form-control'}),
+            'industry': forms.TextInput(attrs={'class': 'form-control'}),
+            'company_email': forms.EmailInput(attrs={'class': 'form-control'}),
+            'website': forms.URLInput(attrs={'class': 'form-control'}),
+            'location': forms.TextInput(attrs={'class': 'form-control'}),
+            'address': forms.Textarea(attrs={
+                'class': 'form-control',
+                'rows': 3,
+            }),
+            'company_size': forms.Select(attrs={'class': 'form-select'}),
+        }
+
+    def clean_password1(self):
+        password = self.cleaned_data['password1']
+        try:
+            validate_password(password)
+        except forms.ValidationError as error:
+            self.add_error('password1', error)
+        return password
+
+    def clean_username(self):
+        username = self.cleaned_data['username'].strip()
+        if User.objects.filter(username__iexact=username).exists():
+            raise forms.ValidationError('This username is unavailable.')
+        return username
+
+    def clean_company_email(self):
+        email = self.cleaned_data['company_email'].strip()
+        if User.objects.filter(email__iexact=email).exists():
+            raise forms.ValidationError(
+                'An account already uses this email address.'
+            )
+        return email
+
+    def clean(self):
+        cleaned = super().clean()
+        if (
+            cleaned.get('password1')
+            and cleaned.get('password2')
+            and cleaned['password1'] != cleaned['password2']
+        ):
+            self.add_error('password2', 'Passwords do not match.')
+        return cleaned
+
+
+class DepartmentAccessRequestForm(forms.Form):
+    department = forms.ModelChoiceField(
+        queryset=Department.objects.filter(
+            user__isnull=True
+        ).order_by('department_name'),
+        empty_label='Select your department',
+        widget=forms.Select(attrs={'class': 'form-select'}),
+    )
+
+    username = forms.CharField(
+        max_length=150,
+        label='Login username',
+        widget=forms.TextInput(attrs={'class': 'form-control'}),
+    )
+
+    email = forms.EmailField(
+        label='Institutional email',
+        widget=forms.EmailInput(attrs={'class': 'form-control'}),
+    )
+
+    password1 = forms.CharField(
+        min_length=8,
+        label='Password',
+        widget=forms.PasswordInput(attrs={'class': 'form-control'}),
+    )
+
+    password2 = forms.CharField(
+        min_length=8,
+        label='Confirm password',
+        widget=forms.PasswordInput(attrs={'class': 'form-control'}),
+    )
+
+    def clean_password1(self):
+        password = self.cleaned_data['password1']
+        try:
+            validate_password(password)
+        except forms.ValidationError as error:
+            self.add_error('password1', error)
+        return password
+
+    def clean_username(self):
+        username = self.cleaned_data['username'].strip()
+        if User.objects.filter(username__iexact=username).exists():
+            raise forms.ValidationError('This username is unavailable.')
+        return username
+
+    def clean_email(self):
+        email = self.cleaned_data['email'].strip()
+        if User.objects.filter(email__iexact=email).exists():
+            raise forms.ValidationError(
+                'An account already uses this email address.'
+            )
+        return email
+
+    def clean(self):
+        cleaned = super().clean()
+
+        if (
+            cleaned.get('password1')
+            and cleaned.get('password2')
+            and cleaned['password1'] != cleaned['password2']
+        ):
+            self.add_error('password2', 'Passwords do not match.')
+
+        department = cleaned.get('department')
+        if department and department.user_id is not None:
+            self.add_error(
+                'department',
+                'This department already has a representative account.',
             )
 
         return cleaned

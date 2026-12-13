@@ -2307,3 +2307,318 @@ class OrganizationVerificationTests(TestCase):
 
         self.assertContains(company_response, 'Pending')
         self.assertContains(department_response, 'Pending')
+
+# ==========================================================
+# ORGANIZATION ONBOARDING
+# ==========================================================
+
+class OrganizationOnboardingTests(TestCase):
+
+    def company_payload(self, **overrides):
+        payload = {
+            'name': 'New Technology Company',
+            'industry': 'Software',
+            'company_email': 'onboarding-company@example.com',
+            'website': 'https://example.com',
+            'location': 'Lahore',
+            'address': 'Main Boulevard, Lahore',
+            'company_size': first_valid_choice(Company, 'company_size'),
+            'username': 'new_company_user',
+            'password1': 'Strong-Company-Password-2026!',
+            'password2': 'Strong-Company-Password-2026!',
+        }
+        payload.update(overrides)
+        return payload
+
+    def department_payload(self, department, **overrides):
+        payload = {
+            'department': str(department.pk),
+            'username': 'new_department_user',
+            'email': 'department-rep@example.edu',
+            'password1': 'Strong-Department-Password-2026!',
+            'password2': 'Strong-Department-Password-2026!',
+        }
+        payload.update(overrides)
+        return payload
+
+    def make_unassigned_department(self):
+        return Department.objects.create(
+            department_name='Computer Science Onboarding',
+            department_code='CS-ONB',
+            verification_status='APPROVED',
+        )
+
+    def test_company_registration_creates_pending_company_and_user(self):
+        response = self.client.post(
+            reverse('company_register'),
+            self.company_payload(),
+        )
+
+        self.assertRedirects(response, reverse('login'))
+
+        user = User.objects.get(username='new_company_user')
+        company = Company.objects.get(
+            company_email='onboarding-company@example.com'
+        )
+
+        self.assertEqual(company.user, user)
+        self.assertEqual(user.email, company.company_email)
+        self.assertEqual(company.verification_status, 'PENDING')
+        self.assertTrue(user.check_password(
+            'Strong-Company-Password-2026!'
+        ))
+
+    def test_company_registration_rejects_duplicate_username(self):
+        User.objects.create_user(
+            username='new_company_user',
+            password='Existing-Password-2026!',
+        )
+
+        response = self.client.post(
+            reverse('company_register'),
+            self.company_payload(),
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(
+            Company.objects.filter(
+                company_email='onboarding-company@example.com'
+            ).exists()
+        )
+
+    def test_company_registration_rejects_duplicate_account_email(self):
+        User.objects.create_user(
+            username='existing_email_user',
+            email='onboarding-company@example.com',
+            password='Existing-Password-2026!',
+        )
+
+        response = self.client.post(
+            reverse('company_register'),
+            self.company_payload(),
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(
+            Company.objects.filter(
+                name='New Technology Company'
+            ).exists()
+        )
+
+    def test_company_registration_rejects_password_mismatch(self):
+        response = self.client.post(
+            reverse('company_register'),
+            self.company_payload(password2='Different-Password-2026!'),
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(
+            User.objects.filter(username='new_company_user').exists()
+        )
+
+    def test_department_request_links_user_to_existing_department(self):
+        department = self.make_unassigned_department()
+
+        response = self.client.post(
+            reverse('department_access_request'),
+            self.department_payload(department),
+        )
+
+        self.assertRedirects(response, reverse('login'))
+
+        department.refresh_from_db()
+        user = User.objects.get(username='new_department_user')
+
+        self.assertEqual(department.user, user)
+        self.assertEqual(
+            department.verification_status,
+            'PENDING',
+        )
+        self.assertEqual(user.email, 'department-rep@example.edu')
+
+    def test_assigned_department_cannot_be_claimed(self):
+        existing_user = User.objects.create_user(
+            username='existing_department_rep',
+            password='Existing-Password-2026!',
+        )
+        department = Department.objects.create(
+            user=existing_user,
+            department_name='Already Assigned Department',
+            department_code='ASG-01',
+            verification_status='APPROVED',
+        )
+
+        response = self.client.post(
+            reverse('department_access_request'),
+            self.department_payload(department),
+        )
+
+        self.assertEqual(response.status_code, 200)
+        department.refresh_from_db()
+
+        self.assertEqual(department.user, existing_user)
+        self.assertFalse(
+            User.objects.filter(username='new_department_user').exists()
+        )
+
+    def test_department_request_rejects_duplicate_username(self):
+        department = self.make_unassigned_department()
+        User.objects.create_user(
+            username='new_department_user',
+            password='Existing-Password-2026!',
+        )
+
+        response = self.client.post(
+            reverse('department_access_request'),
+            self.department_payload(department),
+        )
+
+        self.assertEqual(response.status_code, 200)
+        department.refresh_from_db()
+        self.assertIsNone(department.user_id)
+
+    def test_department_request_rejects_duplicate_email(self):
+        department = self.make_unassigned_department()
+        User.objects.create_user(
+            username='existing_department_email',
+            email='department-rep@example.edu',
+            password='Existing-Password-2026!',
+        )
+
+        response = self.client.post(
+            reverse('department_access_request'),
+            self.department_payload(department),
+        )
+
+        self.assertEqual(response.status_code, 200)
+        department.refresh_from_db()
+        self.assertIsNone(department.user_id)
+
+    def test_pending_and_rejected_companies_cannot_access_dashboard(self):
+        for status in ('PENDING', 'REJECTED'):
+            with self.subTest(status=status):
+                user = User.objects.create_user(
+                    username=f'company_{status.lower()}',
+                    password='Strong-Password-2026!',
+                )
+                company = make_company(f'Company {status}')
+                company.user = user
+                company.verification_status = status
+                company.save(
+                    update_fields=['user', 'verification_status']
+                )
+
+                self.client.force_login(user)
+                response = self.client.get(
+                    reverse('company_dashboard')
+                )
+
+                self.assertEqual(response.status_code, 403)
+
+    def test_approved_company_can_access_dashboard(self):
+        user = User.objects.create_user(
+            username='approved_onboarding_company',
+            password='Strong-Password-2026!',
+        )
+        company = make_company('Approved Onboarding Company')
+        company.user = user
+        company.verification_status = 'APPROVED'
+        company.save(
+            update_fields=['user', 'verification_status']
+        )
+
+        self.client.force_login(user)
+        response = self.client.get(reverse('company_dashboard'))
+
+        self.assertEqual(response.status_code, 200)
+
+    def test_pending_and_rejected_departments_cannot_access_dashboard(self):
+        for index, status in enumerate(('PENDING', 'REJECTED')):
+            with self.subTest(status=status):
+                user = User.objects.create_user(
+                    username=f'department_{status.lower()}',
+                    password='Strong-Password-2026!',
+                )
+                Department.objects.create(
+                    user=user,
+                    department_name=f'Department {status}',
+                    department_code=f'DPT{index}X',
+                    verification_status=status,
+                )
+
+                self.client.force_login(user)
+                response = self.client.get(
+                    reverse('department_dashboard')
+                )
+
+                self.assertEqual(response.status_code, 403)
+
+    def test_approved_department_can_access_dashboard(self):
+        user = User.objects.create_user(
+            username='approved_onboarding_department',
+            password='Strong-Password-2026!',
+        )
+        Department.objects.create(
+            user=user,
+            department_name='Approved Onboarding Department',
+            department_code='AOD-01',
+            verification_status='APPROVED',
+        )
+
+        self.client.force_login(user)
+        response = self.client.get(reverse('department_dashboard'))
+
+        self.assertEqual(response.status_code, 200)
+
+    def test_authenticated_user_cannot_register_another_organization(self):
+        user = User.objects.create_user(
+            username='already_logged_in',
+            password='Strong-Password-2026!',
+        )
+        self.client.force_login(user)
+
+        for route in ('company_register', 'department_access_request'):
+            with self.subTest(route=route):
+                response = self.client.get(reverse(route))
+                self.assertRedirects(response, reverse('home'))
+
+    def test_weak_password_is_rejected_by_company_registration_form(self):
+        from django.contrib.auth.password_validation import MinimumLengthValidator
+        from django.test import override_settings
+        from .forms import CompanyRegistrationForm
+
+        with override_settings(AUTH_PASSWORD_VALIDATORS=[{
+            'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator',
+            'OPTIONS': {'min_length': 16},
+        }]):
+            form = CompanyRegistrationForm(
+                data=self.company_payload(
+                    password1='short-password',
+                    password2='short-password',
+                )
+            )
+
+            self.assertFalse(form.is_valid())
+            self.assertIn('password1', form.errors)
+
+    def test_weak_password_is_rejected_by_department_access_form(self):
+        from django.test import override_settings
+        from .forms import DepartmentAccessRequestForm
+
+        department = self.make_unassigned_department()
+
+        with override_settings(AUTH_PASSWORD_VALIDATORS=[{
+            'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator',
+            'OPTIONS': {'min_length': 16},
+        }]):
+            form = DepartmentAccessRequestForm(
+                data=self.department_payload(
+                    department,
+                    password1='short-password',
+                    password2='short-password',
+                )
+            )
+
+            self.assertFalse(form.is_valid())
+            self.assertIn('password1', form.errors)
+
