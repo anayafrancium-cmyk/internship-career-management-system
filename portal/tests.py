@@ -24,6 +24,7 @@ from .models import (
     Resume,
     Skill,
     Student,
+    StudentSkill,
 )
 from django.contrib.auth.models import AnonymousUser
 
@@ -1120,9 +1121,8 @@ class CompanyPortalTests(TestCase):
             ).exists()
         )
 
-
-
-    
+        
+           
 # ==========================================================
 # DEPARTMENT PORTAL SECURITY AND WORKFLOW TESTS
 # ==========================================================
@@ -1424,3 +1424,384 @@ class DepartmentPortalTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, first_internship.title)
         self.assertContains(response, second_internship.title)
+
+
+
+
+# ==========================================================
+# STUDENT SELF-SERVICE PORTAL TESTS
+# ==========================================================
+
+class StudentSelfServiceTests(TestCase):
+
+    def setUp(self):
+        self.student, self.user = make_student(
+            roll_no='SELF001',
+            email='self001@example.com',
+        )
+
+        self.other_student, self.other_user = make_student(
+            roll_no='SELF002',
+            email='self002@example.com',
+        )
+
+        self.client.force_login(self.user)
+
+        self.skill = Skill.objects.create(
+            name='Python',
+            skill_category=first_valid_choice(Skill, 'skill_category'),
+        )
+
+    def test_student_can_view_own_profile(self):
+        response = self.client.get(reverse('student_profile'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['student'].pk, self.student.pk)
+
+    def test_student_can_update_phone_only(self):
+        response = self.client.post(
+            reverse('student_profile'),
+            {'phone': '03001234567'},
+        )
+
+        self.assertRedirects(response, reverse('student_profile'))
+
+        self.student.refresh_from_db()
+        self.assertEqual(self.student.phone, '03001234567')
+
+    def test_profile_form_does_not_allow_academic_identity_changes(self):
+        response = self.client.post(
+            reverse('student_profile'),
+            {
+                'phone': '03001234567',
+                'name': 'Changed Name',
+                'roll_no': 'HACKED001',
+                'email': 'changed@example.com',
+                'cgpa': '4.00',
+            },
+        )
+
+        self.student.refresh_from_db()
+
+        self.assertEqual(self.student.name, 'Ali Khan')
+        self.assertEqual(self.student.roll_no, 'SELF001')
+        self.assertEqual(self.student.email, 'self001@example.com')
+
+    def test_student_can_view_own_skills(self):
+        StudentSkill.objects.create(
+            student=self.student,
+            skill=self.skill,
+            proficiency=first_valid_choice(
+                StudentSkill, 'proficiency'
+            ),
+            years_experience=Decimal('1.0'),
+        )
+
+        response = self.client.get(reverse('student_skill_list'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Python')
+
+    def test_student_can_add_skill(self):
+        new_skill = Skill.objects.create(
+            name='Django',
+            skill_category=first_valid_choice(
+                Skill, 'skill_category'
+            ),
+        )
+
+        response = self.client.post(
+            reverse('student_skill_create'),
+            {
+                'skill': new_skill.pk,
+                'proficiency': first_valid_choice(
+                    StudentSkill, 'proficiency'
+                ),
+                'years_experience': '1.5',
+            },
+        )
+
+        self.assertRedirects(response, reverse('student_skill_list'))
+        self.assertTrue(
+            StudentSkill.objects.filter(
+                student=self.student,
+                skill=new_skill,
+            ).exists()
+        )
+
+    def test_student_cannot_add_duplicate_skill(self):
+        StudentSkill.objects.create(
+            student=self.student,
+            skill=self.skill,
+            proficiency=first_valid_choice(
+                StudentSkill, 'proficiency'
+            ),
+            years_experience=Decimal('1.0'),
+        )
+
+        response = self.client.post(
+            reverse('student_skill_create'),
+            {
+                'skill': self.skill.pk,
+                'proficiency': first_valid_choice(
+                    StudentSkill, 'proficiency'
+                ),
+                'years_experience': '2.0',
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            StudentSkill.objects.filter(
+                student=self.student,
+                skill=self.skill,
+            ).count(),
+            1,
+        )
+
+    def test_student_can_edit_own_skill(self):
+        student_skill = StudentSkill.objects.create(
+            student=self.student,
+            skill=self.skill,
+            proficiency=first_valid_choice(
+                StudentSkill, 'proficiency'
+            ),
+            years_experience=Decimal('1.0'),
+        )
+
+        response = self.client.post(
+            reverse(
+                'student_skill_edit',
+                args=[student_skill.pk],
+            ),
+            {
+                'skill': self.skill.pk,
+                'proficiency': first_valid_choice(
+                    StudentSkill, 'proficiency'
+                ),
+                'years_experience': '3.0',
+            },
+        )
+
+        self.assertRedirects(response, reverse('student_skill_list'))
+
+        student_skill.refresh_from_db()
+        self.assertEqual(
+            student_skill.years_experience,
+            Decimal('3.0'),
+        )
+
+    def test_student_cannot_edit_another_students_skill(self):
+        other_skill = Skill.objects.create(
+            name='Java',
+            skill_category=first_valid_choice(
+                Skill, 'skill_category'
+            ),
+        )
+
+        other_student_skill = StudentSkill.objects.create(
+            student=self.other_student,
+            skill=other_skill,
+            proficiency=first_valid_choice(
+                StudentSkill, 'proficiency'
+            ),
+            years_experience=Decimal('1.0'),
+        )
+
+        response = self.client.get(
+            reverse(
+                'student_skill_edit',
+                args=[other_student_skill.pk],
+            )
+        )
+
+        self.assertEqual(response.status_code, 404)
+
+    def test_student_can_delete_own_skill(self):
+        student_skill = StudentSkill.objects.create(
+            student=self.student,
+            skill=self.skill,
+            proficiency=first_valid_choice(
+                StudentSkill, 'proficiency'
+            ),
+            years_experience=Decimal('1.0'),
+        )
+
+        response = self.client.post(
+            reverse(
+                'student_skill_delete',
+                args=[student_skill.pk],
+            )
+        )
+
+        self.assertRedirects(response, reverse('student_skill_list'))
+        self.assertFalse(
+            StudentSkill.objects.filter(pk=student_skill.pk).exists()
+        )
+
+    def test_skill_delete_rejects_get(self):
+        student_skill = StudentSkill.objects.create(
+            student=self.student,
+            skill=self.skill,
+            proficiency=first_valid_choice(
+                StudentSkill, 'proficiency'
+            ),
+            years_experience=Decimal('1.0'),
+        )
+
+        response = self.client.get(
+            reverse(
+                'student_skill_delete',
+                args=[student_skill.pk],
+            )
+        )
+
+        self.assertEqual(response.status_code, 405)
+        self.assertTrue(
+            StudentSkill.objects.filter(pk=student_skill.pk).exists()
+        )
+
+    def test_student_can_view_own_resumes(self):
+        resume = make_resume(self.student)
+
+        response = self.client.get(reverse('student_resume_list'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, resume.title)
+
+    def test_student_can_upload_valid_pdf(self):
+        pdf = SimpleUploadedFile(
+            'anaya_cv.pdf',
+            b'%PDF-1.4\nTest PDF content',
+            content_type='application/pdf',
+        )
+
+        response = self.client.post(
+            reverse('student_resume_list'),
+            {
+                'title': 'Backend CV',
+                'file': pdf,
+            },
+        )
+
+        self.assertRedirects(response, reverse('student_resume_list'))
+
+        self.assertTrue(
+            Resume.objects.filter(
+                student=self.student,
+                title='Backend CV',
+            ).exists()
+        )
+
+    def test_student_cannot_upload_fake_pdf(self):
+        fake_pdf = SimpleUploadedFile(
+            'fake.pdf',
+            b'This is not a PDF',
+            content_type='application/pdf',
+        )
+
+        response = self.client.post(
+            reverse('student_resume_list'),
+            {
+                'title': 'Fake CV',
+                'file': fake_pdf,
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(
+            Resume.objects.filter(
+                student=self.student,
+                title='Fake CV',
+            ).exists()
+        )
+
+    def test_student_cannot_upload_duplicate_resume_title(self):
+        make_resume(self.student, title='Backend CV')
+
+        pdf = SimpleUploadedFile(
+            'backend.pdf',
+            b'%PDF-1.4\nTest PDF content',
+            content_type='application/pdf',
+        )
+
+        response = self.client.post(
+            reverse('student_resume_list'),
+            {
+                'title': 'Backend CV',
+                'file': pdf,
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            Resume.objects.filter(
+                student=self.student,
+                title__iexact='Backend CV',
+            ).count(),
+            1,
+        )
+
+    def test_student_cannot_download_another_students_resume(self):
+        other_resume = make_resume(
+            self.other_student,
+            title='Private CV',
+        )
+
+        response = self.client.get(
+            reverse(
+                'student_resume_download',
+                args=[other_resume.pk],
+            )
+        )
+
+        self.assertEqual(response.status_code, 404)
+
+    def test_student_cannot_delete_another_students_resume(self):
+        other_resume = make_resume(
+            self.other_student,
+            title='Private CV',
+        )
+
+        response = self.client.post(
+            reverse(
+                'student_resume_delete',
+                args=[other_resume.pk],
+            )
+        )
+
+        self.assertEqual(response.status_code, 404)
+        self.assertTrue(
+            Resume.objects.filter(pk=other_resume.pk).exists()
+        )
+
+    def test_student_resume_delete_rejects_get(self):
+        resume = make_resume(self.student)
+
+        response = self.client.get(
+            reverse(
+                'student_resume_delete',
+                args=[resume.pk],
+            )
+        )
+
+        self.assertEqual(response.status_code, 405)
+        self.assertTrue(
+            Resume.objects.filter(pk=resume.pk).exists()
+        )
+
+    def test_unlinked_user_cannot_access_student_self_service(self):
+        self.student.user = None
+        self.student.save(update_fields=['user'])
+
+        urls = [
+            reverse('student_profile'),
+            reverse('student_skill_list'),
+            reverse('student_skill_create'),
+            reverse('student_resume_list'),
+        ]
+
+        for url in urls:
+            with self.subTest(url=url):
+                response = self.client.get(url)
+                self.assertEqual(response.status_code, 403)
