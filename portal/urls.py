@@ -158,7 +158,21 @@ urlpatterns = [
         views.company_offer_create,
         name='company_offer_create',
     ),
-
+    path(
+        'company/placements/',
+        views.company_placement_list,
+        name='company_placement_list',
+    ),
+    path(
+        'company/placements/add/',
+        views.company_placement_create,
+        name='company_placement_create',
+    ),
+    path(
+        'company/placements/<int:placement_id>/status/',
+        views.company_placement_status_update,
+        name='company_placement_status_update',
+    ),
 
     # Student portal
     path('dashboard/', views.student_dashboard, name='student_dashboard'),

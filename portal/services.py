@@ -272,6 +272,72 @@ def create_placement_for_offer(
 
     return placement
 
+def update_placement_status(
+    *,
+    placement,
+    new_status,
+    start_date=None,
+    end_date=None,
+):
+    """Apply a valid placement lifecycle transition safely."""
+
+    allowed_transitions = {
+        'UPCOMING': {'ONGOING'},
+        'ONGOING': {'COMPLETED', 'TERMINATED'},
+        'COMPLETED': set(),
+        'TERMINATED': set(),
+    }
+
+    with transaction.atomic():
+        locked_placement = (
+            Placement.objects.select_for_update()
+            .select_related('offer__application')
+            .get(pk=placement.pk)
+        )
+
+        current_status = locked_placement.status
+
+        if new_status not in allowed_transitions.get(current_status, set()):
+            raise ValidationError(
+                f'Invalid placement transition: {current_status} to {new_status}.'
+            )
+
+        internship = Internship.objects.select_for_update().get(
+            pk=locked_placement.offer.application.internship_id
+        )
+
+        if start_date:
+            locked_placement.start_date = start_date
+        elif new_status == 'ONGOING' and not locked_placement.start_date:
+            locked_placement.start_date = datetime.date.today()
+
+        if end_date:
+            locked_placement.end_date = end_date
+        elif new_status == 'COMPLETED':
+            locked_placement.end_date = datetime.date.today()
+
+        locked_placement.status = new_status
+        locked_placement.full_clean()
+        locked_placement.save(
+            update_fields=['status', 'start_date', 'end_date']
+        )
+
+        # Release capacity without reopening expired or cancelled internships.
+        if (
+            new_status == 'TERMINATED'
+            and internship.status == 'FILLED'
+            and internship.remaining_positions > 0
+        ):
+            internship.status = (
+                'OPEN'
+                if internship.deadline >= datetime.date.today()
+                else 'CLOSED'
+            )
+            internship.save(update_fields=['status'])
+
+
+    return locked_placement
+
 
 def compute_skill_match(student, internship):
     """Compare a student's skills against an internship's required skills."""

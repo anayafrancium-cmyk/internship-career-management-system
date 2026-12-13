@@ -815,57 +815,99 @@ class OfferForm(forms.ModelForm):
         return cleaned
 
 
+
 class PlacementForm(forms.ModelForm):
     class Meta:
         model = Placement
         fields = ['offer', 'start_date', 'end_date', 'status']
         widgets = {
             'offer': forms.Select(attrs={'class': 'form-select'}),
-            'start_date': forms.DateInput(attrs={'class': 'form-control', 'type': 'date'}),
-            'end_date': forms.DateInput(attrs={'class': 'form-control', 'type': 'date'}),
+            'start_date': forms.DateInput(
+                attrs={'class': 'form-control', 'type': 'date'}
+            ),
+            'end_date': forms.DateInput(
+                attrs={'class': 'form-control', 'type': 'date'}
+            ),
             'status': forms.Select(attrs={'class': 'form-select'}),
         }
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, company=None, **kwargs):
         super().__init__(*args, **kwargs)
+
         if self.instance.pk:
-            self.fields['offer'].queryset = Offer.objects.filter(pk=self.instance.offer_id)
+            self.fields['offer'].queryset = Offer.objects.filter(
+                pk=self.instance.offer_id
+            )
             self.fields['offer'].disabled = True
         else:
-            self.fields['offer'].queryset = (
+            offers = (
                 Offer.objects.select_related(
                     'application__student',
                     'application__internship__company',
                 )
-                .filter(status='ACCEPTED', placement__isnull=True)
-                .order_by('-offer_date')
+                .filter(
+                    status='ACCEPTED',
+                    placement__isnull=True,
+                )
             )
-            self.fields['offer'].empty_label = 'Select an ACCEPTED offer'
+
+            if company is not None:
+                offers = offers.filter(
+                    application__internship__company=company
+                )
+
+            self.fields['offer'].queryset = offers.order_by('-offer_date')
+            self.fields['offer'].empty_label = 'Select an accepted offer'
 
     def clean(self):
         cleaned = super().clean()
-        offer = self.instance.offer if self.instance.pk else cleaned.get('offer')
+
+        offer = (
+            self.instance.offer
+            if self.instance.pk
+            else cleaned.get('offer')
+        )
         cleaned['offer'] = offer
+
         start_date = cleaned.get('start_date')
         end_date = cleaned.get('end_date')
         status = cleaned.get('status')
 
         if offer:
             if offer.status != 'ACCEPTED':
-                self.add_error('offer', 'Placement can only be created from an ACCEPTED offer.')
+                self.add_error(
+                    'offer',
+                    'A placement requires an accepted offer.',
+                )
+
             if not self.instance.pk:
                 if Placement.objects.filter(offer=offer).exists():
-                    self.add_error('offer', 'A placement already exists for this offer.')
+                    self.add_error(
+                        'offer',
+                        'A placement already exists for this offer.',
+                    )
                 elif offer.application.internship.remaining_positions <= 0:
                     self.add_error(
                         'offer',
-                        'This internship has reached its maximum available_positions capacity.',
+                        'This internship has no remaining positions.',
                     )
 
         if start_date and end_date and end_date < start_date:
-            self.add_error('end_date', 'Actual end date cannot be before actual start date.')
+            self.add_error(
+                'end_date',
+                'End date cannot be before start date.',
+            )
+
         if status and status != 'UPCOMING' and not start_date:
-            self.add_error('start_date', 'Actual start date is required once status is not UPCOMING.')
+            self.add_error(
+                'start_date',
+                'A start date is required for this placement status.',
+            )
+
         if status == 'COMPLETED' and not end_date:
-            self.add_error('end_date', 'Actual end date is required when status is COMPLETED.')
+            self.add_error(
+                'end_date',
+                'An end date is required for completed placements.',
+            )
+
         return cleaned

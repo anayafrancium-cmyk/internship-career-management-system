@@ -1,0 +1,139 @@
+
+{% extends "portal/base.html" %}
+
+{% block title %}Company Placements | ICMS{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+        <div>
+            <h1>Placement Management</h1>
+            <p class="text-muted mb-0">
+                Track students who accepted your internship offers.
+            </p>
+        </div>
+
+        <a href="{% url 'company_placement_create' %}"
+           class="btn btn-primary">
+            + Create placement
+        </a>
+    </div>
+
+    {% if placements %}
+        <div class="row g-3">
+            {% for placement in placements %}
+                <div class="col-12">
+                    <div class="card p-4">
+                        <div class="d-flex flex-wrap justify-content-between gap-3">
+                            <div>
+                                <h5 class="mb-1">
+                                    {{ placement.offer.application.student }}
+                                </h5>
+                                <div class="text-muted">
+                                    {{ placement.offer.application.internship.title }}
+                                </div>
+                            </div>
+
+                            <div>
+                                {% if placement.status == 'ONGOING' %}
+                                    <span class="badge text-bg-success">Ongoing</span>
+                                {% elif placement.status == 'COMPLETED' %}
+                                    <span class="badge text-bg-primary">Completed</span>
+                                {% elif placement.status == 'TERMINATED' %}
+                                    <span class="badge text-bg-danger">Terminated</span>
+                                {% else %}
+                                    <span class="badge text-bg-warning">Upcoming</span>
+                                {% endif %}
+                            </div>
+                        </div>
+
+                        <hr>
+
+                        <div class="row g-3 mb-3">
+                            <div class="col-md-4">
+                                <small class="text-muted">Start date</small>
+                                <div>
+                                    {{ placement.start_date|date:"M d, Y"|default:"Not started" }}
+                                </div>
+                            </div>
+
+                            <div class="col-md-4">
+                                <small class="text-muted">End date</small>
+                                <div>
+                                    {{ placement.end_date|date:"M d, Y"|default:"Not completed" }}
+                                </div>
+                            </div>
+
+                            <div class="col-md-4">
+                                <small class="text-muted">Stipend</small>
+                                <div>
+                                    {{ placement.offer.stipend }}
+                                </div>
+                            </div>
+                        </div>
+
+                        {% if placement.status == 'UPCOMING' or placement.status == 'ONGOING' %}
+                            <form method="post"
+                                  action="{% url 'company_placement_status_update' placement.pk %}"
+                                  class="border-top pt-3">
+                                {% csrf_token %}
+
+                                <div class="row g-2 align-items-end">
+                                    <div class="col-md-4">
+                                        <label class="form-label">Next status</label>
+                                        <select name="status"
+                                                class="form-select"
+                                                required>
+                                            {% if placement.status == 'UPCOMING' %}
+                                                <option value="ONGOING">Mark as ongoing</option>
+                                            {% else %}
+                                                <option value="COMPLETED">Mark as completed</option>
+                                                <option value="TERMINATED">Terminate placement</option>
+                                            {% endif %}
+                                        </select>
+                                    </div>
+
+                                    <div class="col-md-3">
+                                        <label class="form-label">Actual start date</label>
+                                        <input type="date"
+                                               name="start_date"
+                                               class="form-control"
+                                               value="{{ placement.start_date|date:'Y-m-d' }}">
+                                    </div>
+
+                                    <div class="col-md-3">
+                                        <label class="form-label">Actual end date</label>
+                                        <input type="date"
+                                               name="end_date"
+                                               class="form-control"
+                                               value="{{ placement.end_date|date:'Y-m-d' }}">
+                                    </div>
+
+                                    <div class="col-md-2">
+                                        <button type="submit"
+                                                class="btn btn-outline-primary w-100">
+                                            Update
+                                        </button>
+                                    </div>
+                                </div>
+                            </form>
+                        {% endif %}
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+    {% else %}
+        <div class="card p-5 text-center">
+            <h4>No placements yet</h4>
+            <p class="text-muted">
+                Placements will appear here after students accept your offers
+                and you register their placement.
+            </p>
+            <a href="{% url 'company_placement_create' %}"
+               class="btn btn-primary align-self-center">
+                Create first placement
+            </a>
+        </div>
+    {% endif %}
+</div>
+{% endblock %}

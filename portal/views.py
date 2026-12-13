@@ -21,7 +21,13 @@ from .services import (
 
 
 from .models import Interview, Offer, Placement
-from .services import respond_to_offer
+from .services import (
+    submit_application,
+    update_application_status,
+    respond_to_offer,
+    create_placement_for_offer,
+    update_placement_status,
+)
 
 from .models import (
     Application,
@@ -53,6 +59,7 @@ from .forms import (
     ApplicationStatusTransitionForm,
     InterviewForm,
     OfferForm,
+    PlacementForm,
 )
 
 
@@ -1375,6 +1382,139 @@ def company_offer_create(request, application_id):
             'application': application,
         },
     )
+
+
+@role_required('company')
+def company_placement_list(request):
+    company = _get_company_for_user(request.user)
+
+    if company is None:
+        messages.error(request, 'No company profile is linked to your account.')
+        return redirect('home')
+
+    placements = (
+        Placement.objects
+        .filter(offer__application__internship__company=company)
+        .select_related(
+            'offer__application__student',
+            'offer__application__internship',
+        )
+        .order_by('-start_date', '-pk')
+    )
+
+    return render(
+        request,
+        'portal/company/placements.html',
+        {
+            'company': company,
+            'placements': placements,
+        },
+    )
+
+
+@role_required('company')
+def company_placement_create(request):
+    company = _get_company_for_user(request.user)
+
+    if company is None:
+        messages.error(request, 'No company profile is linked to your account.')
+        return redirect('home')
+
+    form = PlacementForm(
+        request.POST or None,
+        company=company,
+    )
+
+    if request.method == 'POST' and form.is_valid():
+        offer = form.cleaned_data['offer']
+
+        # Defense in depth: never trust a submitted offer outside this company.
+        if offer.application.internship.company_id != company.pk:
+            messages.error(request, 'You cannot manage another company’s offer.')
+            return redirect('company_placement_list')
+
+        try:
+            placement = create_placement_for_offer(
+                offer=offer,
+                start_date=form.cleaned_data['start_date'],
+                end_date=form.cleaned_data['end_date'],
+                status=form.cleaned_data['status'],
+            )
+
+            messages.success(request, 'Placement created successfully.')
+            return redirect('company_placement_list')
+
+        except ValidationError as exc:
+            form.add_error(None, ' '.join(exc.messages))
+        except IntegrityError:
+            form.add_error(
+                None,
+                'A placement already exists or a database constraint was violated.',
+            )
+
+    return render(
+        request,
+        'portal/company/placement_form.html',
+        {
+            'form': form,
+            'company': company,
+        },
+    )
+
+
+@role_required('company')
+@require_POST
+def company_placement_status_update(request, placement_id):
+    company = _get_company_for_user(request.user)
+
+    if company is None:
+        messages.error(request, 'No company profile is linked to your account.')
+        return redirect('home')
+
+    placement = get_object_or_404(
+        Placement.objects.select_related('offer__application__internship'),
+        pk=placement_id,
+        offer__application__internship__company=company,
+    )
+
+    new_status = request.POST.get('status', '').upper()
+    start_date_raw = request.POST.get('start_date', '').strip()
+    end_date_raw = request.POST.get('end_date', '').strip()
+
+    try:
+        start_date = (
+            datetime.date.fromisoformat(start_date_raw)
+            if start_date_raw else None
+        )
+        end_date = (
+            datetime.date.fromisoformat(end_date_raw)
+            if end_date_raw else None
+        )
+
+        update_placement_status(
+            placement=placement,
+            new_status=new_status,
+            start_date=start_date,
+            end_date=end_date,
+        )
+
+        messages.success(request, 'Placement status updated successfully.')
+
+    except (ValidationError, ValueError) as exc:
+        if isinstance(exc, ValidationError):
+            error_message = ' '.join(exc.messages)
+        else:
+            error_message = 'Enter valid dates in YYYY-MM-DD format.'
+
+        messages.error(request, error_message)
+
+    except IntegrityError:
+        messages.error(
+            request,
+            'The placement update conflicts with a database constraint.',
+        )
+
+    return redirect('company_placement_list')
 
 
 

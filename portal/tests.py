@@ -11,6 +11,13 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 from portal.permissions import get_user_role
 
+from django.utils import timezone
+
+from .models import Placement
+from .services import (
+    create_placement_for_offer,
+    update_placement_status,
+)
 
 from .models import (
     Application,
@@ -30,6 +37,7 @@ from .models import (
     Offer,
 )
 from django.contrib.auth.models import AnonymousUser
+from django.core.exceptions import ValidationError
 
 
 User = get_user_model()
@@ -1153,6 +1161,146 @@ class CompanyPortalTests(TestCase):
         )
 
         return application, student, user
+    def make_accepted_offer(self, application):
+        return Offer.objects.create(
+            application=application,
+            stipend=Decimal('25000.00'),
+            offered_duration=3,
+            joining_date=TODAY + datetime.timedelta(days=30),
+            offer_expiry_date=TODAY + datetime.timedelta(days=14),
+            status='ACCEPTED',
+            responded_at=timezone.now(),
+        )
+
+
+    def test_company_can_create_placement_from_accepted_offer(self):
+        application, student, user = self.make_application(
+            roll_no='PLACEMENT_CREATE'
+        )
+        offer = self.make_accepted_offer(application)
+
+        placement = create_placement_for_offer(offer=offer)
+
+        self.assertEqual(placement.offer_id, offer.id)
+        self.assertEqual(placement.status, 'UPCOMING')
+        self.assertIsNone(placement.start_date)
+        self.assertTrue(
+            Placement.objects.filter(offer=offer).exists()
+        )
+
+    def test_placement_lifecycle_allows_valid_transitions(self):
+        application, student, user = self.make_application(
+            roll_no='PLACEMENT_LIFECYCLE'
+        )
+        offer = self.make_accepted_offer(application)
+        placement = create_placement_for_offer(offer=offer)
+
+        placement = update_placement_status(
+            placement=placement,
+            new_status='ONGOING',
+            start_date=TODAY,
+        )
+
+        self.assertEqual(placement.status, 'ONGOING')
+        self.assertEqual(placement.start_date, TODAY)
+
+        placement = update_placement_status(
+            placement=placement,
+            new_status='COMPLETED',
+            end_date=TODAY + datetime.timedelta(days=30),
+        )
+
+        self.assertEqual(placement.status, 'COMPLETED')
+        self.assertEqual(
+            placement.end_date,
+            TODAY + datetime.timedelta(days=30),
+        )
+
+    def test_terminated_placement_cannot_be_reactivated(self):
+        application, student, user = self.make_application(
+            roll_no='PLACEMENT_TERMINATED'
+        )
+        offer = self.make_accepted_offer(application)
+        placement = create_placement_for_offer(offer=offer)
+
+        placement = update_placement_status(
+            placement=placement,
+            new_status='ONGOING',
+            start_date=TODAY,
+        )
+        placement = update_placement_status(
+            placement=placement,
+            new_status='TERMINATED',
+        )
+
+        with self.assertRaises(ValidationError):
+            update_placement_status(
+                placement=placement,
+                new_status='ONGOING',
+            )
+
+    def test_terminating_placement_releases_capacity(self):
+        application1, student1, user1 = self.make_application(
+            roll_no='PLACEMENT_CAPACITY_1'
+        )
+        application2, student2, user2 = self.make_application(
+            roll_no='PLACEMENT_CAPACITY_2'
+        )
+
+        offer1 = self.make_accepted_offer(application1)
+        offer2 = self.make_accepted_offer(application2)
+
+        placement1 = create_placement_for_offer(offer=offer1)
+        create_placement_for_offer(offer=offer2)
+
+        internship = placement1.offer.application.internship
+        internship.refresh_from_db()
+        self.assertEqual(internship.status, 'FILLED')
+
+        update_placement_status(
+            placement=placement1,
+            new_status='ONGOING',
+            start_date=TODAY,
+        )
+        update_placement_status(
+            placement=placement1,
+            new_status='TERMINATED',
+        )
+
+        internship.refresh_from_db()
+        self.assertEqual(internship.status, 'OPEN')
+        self.assertEqual(internship.remaining_positions, 1)
+
+    def test_company_placement_list_excludes_other_companies(self):
+        own_application, student1, user1 = self.make_application(
+            roll_no='PLACEMENT_OWN'
+        )
+        own_offer = self.make_accepted_offer(own_application)
+        own_placement = create_placement_for_offer(offer=own_offer)
+
+        foreign_application, student2, user2 = self.make_application(
+            company=self.other_company,
+            roll_no='PLACEMENT_FOREIGN',
+        )
+        foreign_offer = self.make_accepted_offer(foreign_application)
+        foreign_placement = create_placement_for_offer(
+            offer=foreign_offer
+        )
+
+        response = self.client.get(
+            reverse('company_placement_list')
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(
+            response,
+            own_placement.offer.application.internship.title,
+        )
+        self.assertNotContains(
+            response,
+            foreign_placement.offer.application.internship.title,
+        )
+
 
     def test_company_can_update_own_application_status(self):
         application, student, student_user = self.make_application()
@@ -1336,8 +1484,8 @@ class CompanyPortalTests(TestCase):
                 response = self.client.get(url)
                 self.assertEqual(response.status_code, 404)
 
-        
-           
+
+
 # ==========================================================
 # DEPARTMENT PORTAL SECURITY AND WORKFLOW TESTS
 # ==========================================================
