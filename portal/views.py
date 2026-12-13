@@ -648,6 +648,40 @@ def company_list(request):
 
 
 @system_admin_required
+@require_POST
+def organization_verification_update(request, organization_type, organization_id):
+    """Approve or reject a company or department organization account."""
+
+    organizations = {
+        'company': (Company, 'company_list', 'Company'),
+        'department': (Department, 'department_list', 'Department'),
+    }
+
+    configuration = organizations.get(organization_type)
+    if configuration is None:
+        from django.http import Http404
+        raise Http404("Unknown organization type.")
+
+    model, list_url, label = configuration
+    organization = get_object_or_404(model, pk=organization_id)
+
+    decision = request.POST.get('decision')
+    if decision not in ('APPROVED', 'REJECTED'):
+        messages.error(request, 'Invalid verification decision.')
+        return redirect(list_url)
+
+    organization.verification_status = decision
+    organization.save(update_fields=['verification_status'])
+
+    if decision == 'APPROVED':
+        messages.success(request, f'{label} approved successfully.')
+    else:
+        messages.warning(request, f'{label} rejected.')
+
+    return redirect(list_url)
+
+
+@system_admin_required
 def company_create(request):
     if request.method == 'POST':
         form = CompanyForm(request.POST)

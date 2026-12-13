@@ -2176,3 +2176,134 @@ class StudentSelfServiceTests(TestCase):
             with self.subTest(url=url):
                 response = self.client.get(url)
                 self.assertEqual(response.status_code, 403)
+
+# ==========================================================
+# ORGANIZATION VERIFICATION TESTS
+# ==========================================================
+
+class OrganizationVerificationTests(TestCase):
+
+    def setUp(self):
+        self.admin = User.objects.create_user(
+            username='verification_admin',
+            password='password123',
+            is_staff=True,
+        )
+        self.client.force_login(self.admin)
+
+        self.company = make_company('Verification Company')
+        self.company.verification_status = 'PENDING'
+        self.company.save(update_fields=['verification_status'])
+
+        self.department = Department.objects.create(
+            department_name='Verification Department',
+            department_code='VD',
+            verification_status='PENDING',
+        )
+
+    def test_admin_can_approve_company(self):
+        response = self.client.post(
+            reverse(
+                'organization_verification_update',
+                args=['company', self.company.pk],
+            ),
+            {'decision': 'APPROVED'},
+        )
+
+        self.assertRedirects(response, reverse('company_list'))
+        self.company.refresh_from_db()
+        self.assertEqual(self.company.verification_status, 'APPROVED')
+
+    def test_admin_can_reject_company(self):
+        response = self.client.post(
+            reverse(
+                'organization_verification_update',
+                args=['company', self.company.pk],
+            ),
+            {'decision': 'REJECTED'},
+        )
+
+        self.assertRedirects(response, reverse('company_list'))
+        self.company.refresh_from_db()
+        self.assertEqual(self.company.verification_status, 'REJECTED')
+
+    def test_admin_can_approve_department(self):
+        response = self.client.post(
+            reverse(
+                'organization_verification_update',
+                args=['department', self.department.pk],
+            ),
+            {'decision': 'APPROVED'},
+        )
+
+        self.assertRedirects(response, reverse('department_list'))
+        self.department.refresh_from_db()
+        self.assertEqual(self.department.verification_status, 'APPROVED')
+
+    def test_admin_can_reject_department(self):
+        response = self.client.post(
+            reverse(
+                'organization_verification_update',
+                args=['department', self.department.pk],
+            ),
+            {'decision': 'REJECTED'},
+        )
+
+        self.assertRedirects(response, reverse('department_list'))
+        self.department.refresh_from_db()
+        self.assertEqual(self.department.verification_status, 'REJECTED')
+
+    def test_invalid_decision_does_not_change_status(self):
+        response = self.client.post(
+            reverse(
+                'organization_verification_update',
+                args=['company', self.company.pk],
+            ),
+            {'decision': 'SOMETHING_ELSE'},
+        )
+
+        self.assertRedirects(response, reverse('company_list'))
+        self.company.refresh_from_db()
+        self.assertEqual(self.company.verification_status, 'PENDING')
+
+    def test_regular_user_cannot_approve_organization(self):
+        self.client.logout()
+        user = User.objects.create_user(
+            username='ordinary_verification_user',
+            password='password123',
+        )
+        self.client.force_login(user)
+
+        response = self.client.post(
+            reverse(
+                'organization_verification_update',
+                args=['company', self.company.pk],
+            ),
+            {'decision': 'APPROVED'},
+        )
+
+        self.assertEqual(response.status_code, 403)
+        self.company.refresh_from_db()
+        self.assertEqual(self.company.verification_status, 'PENDING')
+
+    def test_get_request_cannot_change_verification(self):
+        response = self.client.get(
+            reverse(
+                'organization_verification_update',
+                args=['company', self.company.pk],
+            )
+        )
+
+        self.assertEqual(response.status_code, 405)
+        self.company.refresh_from_db()
+        self.assertEqual(self.company.verification_status, 'PENDING')
+
+    def test_admin_lists_display_verification_status(self):
+        company_response = self.client.get(reverse('company_list'))
+        department_response = self.client.get(reverse('department_list'))
+
+        self.assertEqual(company_response.status_code, 200)
+        self.assertEqual(department_response.status_code, 200)
+
+        self.assertContains(company_response, 'Pending')
+        self.assertContains(department_response, 'Pending')

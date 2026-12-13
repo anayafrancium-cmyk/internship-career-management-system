@@ -39,6 +39,12 @@ urlpatterns = [
     path('manage/programs/<int:program_id>/edit/', views.program_edit, name='program_edit'),
     path('manage/programs/<int:program_id>/delete/', views.program_delete, name='program_delete'),
 
+    path(
+        'manage/organizations/<str:organization_type>/<int:organization_id>/verification/',
+        views.organization_verification_update,
+        name='organization_verification_update',
+    ),
+
     # Company management
     path('manage/companies/', views.company_list, name='company_list'),
     path('manage/companies/add/', views.company_create, name='company_create'),
