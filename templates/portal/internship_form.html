@@ -9,6 +9,12 @@
     <form method="POST">
         {% csrf_token %}
 
+        {% if form.non_field_errors %}
+            <div class="alert alert-danger">
+                {{ form.non_field_errors }}
+            </div>
+        {% endif %}
+
         {% for field in form %}
             {% if not field.name|slice:":6" == "skill_" and not field.name|slice:":10" == "importance_" and not field.name|slice:":9" == "mandatory_" %}
                 <div class="mb-3">

@@ -38,14 +38,25 @@
                     <td>{{ company.address|default:"—" }}</td>
                     <td>
                         <a href="{% url 'company_edit' company.pk %}"
-                           class="btn btn-sm btn-warning">
+                           class="btn btn-sm btn-outline-warning">
                             Edit
                         </a>
 
-                        <a href="{% url 'company_delete' company.pk %}"
-                           class="btn btn-sm btn-danger">
-                             Delete
+                        <a href="{% url 'company_contacts' company.pk %}"
+                           class="btn btn-sm btn-outline-primary">
+                            Contacts
                         </a>
+
+                        <form method="POST"
+                              action="{% url 'company_delete' company.pk %}"
+                              class="d-inline"
+                              onsubmit="return confirm('Delete this company?');">
+                            {% csrf_token %}
+                            <button type="submit"
+                                    class="btn btn-sm btn-outline-danger">
+                                Delete
+                            </button>
+                        </form>
                     </td>
                 </tr>
                 {% endfor %}

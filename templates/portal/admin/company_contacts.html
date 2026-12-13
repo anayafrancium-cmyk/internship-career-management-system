@@ -1,0 +1,78 @@
+{% extends 'portal/base.html' %}
+
+{% block title %}Company Contacts | ICMS{% endblock %}
+
+{% block content %}
+
+<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+    <div>
+        <h2 class="fw-bold mb-1">Company Contacts</h2>
+        <p class="text-muted mb-0">{{ company.name }}</p>
+    </div>
+
+    <a href="{% url 'company_contact_create' company.pk %}"
+       class="btn btn-primary">
+        Add Contact
+    </a>
+</div>
+
+<div class="card">
+    <div class="card-body">
+
+        {% if contacts %}
+        <div class="table-responsive">
+            <table class="table table-hover align-middle">
+                <thead>
+                    <tr>
+                        <th>Contact Name</th>
+                        <th>Email</th>
+                        <th>Phone</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for contact in contacts %}
+                    <tr>
+                        <td class="fw-semibold">{{ contact.person_name }}</td>
+                        <td>{{ contact.email }}</td>
+                        <td>{{ contact.phone }}</td>
+
+                        <td>
+                            <a href="{% url 'company_contact_edit' contact.pk %}"
+                               class="btn btn-sm btn-outline-primary">
+                                Edit
+                            </a>
+
+                            <form method="POST"
+                                  action="{% url 'company_contact_delete' contact.pk %}"
+                                  class="d-inline"
+                                  onsubmit="return confirm('Delete this contact?');">
+                                {% csrf_token %}
+                                <button type="submit"
+                                        class="btn btn-sm btn-outline-danger">
+                                    Delete
+                                </button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        {% else %}
+            <p class="text-muted mb-0">
+                No contacts registered for this company yet.
+            </p>
+        {% endif %}
+
+    </div>
+</div>
+
+<a href="{% url 'company_list' %}"
+   class="btn btn-outline-secondary mt-3">
+    Back to Companies
+</a>
+
+{% endblock %}

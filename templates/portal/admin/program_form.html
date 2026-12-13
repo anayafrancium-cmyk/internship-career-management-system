@@ -21,24 +21,14 @@
                     {{ form.non_field_errors }}
 
                     <div class="mb-3">
-    <label class="form-label" for="{{ form.department.id_for_label }}">
-        Department Code
-    </label>
-
-    <p class="text-muted small mb-1">
-        DEBUG: {{ form.department.field.label }}
-    </p>
-
-    {% for value, label in form.department.field.choices %}
-        <p class="text-muted small mb-1">{{ value }} - {{ label }}</p>
-    {% endfor %}
-
-    {{ form.department }}
-
-    <div class="text-danger small">
-        {{ form.department.errors }}
-    </div>
-</div>
+                        <label class="form-label" for="{{ form.department.id_for_label }}">
+                            Department Code
+                        </label>
+                        {{ form.department }}
+                        <div class="text-danger small">
+                            {{ form.department.errors }}
+                        </div>
+                    </div>
 
                     <div class="mb-3">
                         <label class="form-label" for="{{ form.program_name.id_for_label }}">

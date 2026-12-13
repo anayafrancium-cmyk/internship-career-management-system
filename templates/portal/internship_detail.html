@@ -1,26 +1,132 @@
+
 {% extends 'portal/base.html' %}
 
+{% block title %}{{ internship.title }} | ICMS{% endblock %}
+
 {% block content %}
-<h1>{{ internship.title }}</h1>
-<h5 class="text-muted">{{ internship.company.name }} | {{ internship.location }}</h5>
-<hr>
-<p>{{ internship.description }}</p>
-<p><strong>Stipend:</strong> {{ internship.stipend|default:"Not disclosed" }}</p>
-<p><strong>Deadline:</strong> {{ internship.deadline }}</p>
 
-<h5>Required Skills</h5>
-<ul>
-    {% for s in internship.internshipskill_set.all %}
-        <li>{{ s.skill.name }}</li>
-    {% empty %}
-        <li>No specific skills listed</li>
-    {% endfor %}
-</ul>
+<div class="row justify-content-center">
+    <div class="col-lg-9">
 
-{% if is_open %}
-    <a class="btn btn-primary" href="{% url 'apply' internship.id %}">Apply Now</a>
-{% else %}
-    <span class="btn btn-outline-secondary disabled">Applications closed</span>
-{% endif %}
-<a class="btn btn-secondary" href="{% url 'internship_list' %}">Back</a>
+        <div class="card mb-4">
+            <div class="card-body p-4">
+
+                <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
+
+                    <div>
+                        <h2 class="fw-bold mb-2">{{ internship.title }}</h2>
+
+                        <h6 class="text-muted">
+                            {{ internship.company.name }}
+                        </h6>
+                    </div>
+
+                    {% if is_open %}
+                        <span class="badge bg-success fs-6">Open</span>
+                    {% else %}
+                        <span class="badge bg-secondary fs-6">Closed</span>
+                    {% endif %}
+
+                </div>
+
+                <hr>
+
+                <h5 class="fw-semibold mb-3">Internship Overview</h5>
+
+                <div class="row g-3 mb-4">
+
+                    <div class="col-md-6">
+                        <div class="p-3 bg-light rounded">
+                            <small class="text-muted">Location</small>
+                            <div class="fw-semibold">{{ internship.location }}</div>
+                        </div>
+                    </div>
+
+                    <div class="col-md-6">
+                        <div class="p-3 bg-light rounded">
+                            <small class="text-muted">Stipend</small>
+                            <div class="fw-semibold">
+                                {{ internship.stipend|default:"Not disclosed" }}
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-md-6">
+                        <div class="p-3 bg-light rounded">
+                            <small class="text-muted">Application Deadline</small>
+                            <div class="fw-semibold">{{ internship.deadline }}</div>
+                        </div>
+                    </div>
+
+                    <div class="col-md-6">
+                        <div class="p-3 bg-light rounded">
+                            <small class="text-muted">Company</small>
+                            <div class="fw-semibold">{{ internship.company.name }}</div>
+                        </div>
+                    </div>
+
+                </div>
+
+                <h5 class="fw-semibold mb-3">Description</h5>
+
+                <p style="white-space: pre-line;">
+                    {{ internship.description|default:"No description provided." }}
+                </p>
+
+                <hr>
+
+                <h5 class="fw-semibold mb-3">Required Skills</h5>
+
+                {% for item in internship.internshipskill_set.all %}
+                    <div class="d-flex justify-content-between align-items-center
+                                border rounded p-3 mb-2 flex-wrap gap-2">
+
+                        <div>
+                            <strong>{{ item.skill.name }}</strong>
+                        </div>
+
+                        <div class="d-flex gap-2 flex-wrap">
+                            <span class="badge bg-info text-dark">
+                                {{ item.get_importance_level_display }}
+                            </span>
+                            {% if item.is_mandatory == 'Y' %}
+                                <span class="badge bg-danger">Mandatory</span>
+                            {% else %}
+                                <span class="badge bg-secondary">Optional</span>
+                            {% endif %}
+                        </div>
+
+                    </div>
+                {% empty %}
+                    <p class="text-muted">No specific skills listed.</p>
+                {% endfor %}
+
+                <hr>
+
+                <div class="d-flex gap-2 flex-wrap">
+
+                    {% if is_open %}
+                        <a class="btn btn-primary px-4"
+                           href="{% url 'apply' internship.id %}">
+                            Apply Now
+                        </a>
+                    {% else %}
+                        <button class="btn btn-secondary" disabled>
+                            Applications Closed
+                        </button>
+                    {% endif %}
+
+                    <a class="btn btn-outline-secondary"
+                       href="{% url 'internship_list' %}">
+                        Back to Internships
+                    </a>
+
+                </div>
+
+            </div>
+        </div>
+
+    </div>
+</div>
+
 {% endblock %}
