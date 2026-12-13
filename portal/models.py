@@ -23,6 +23,17 @@ class Department(models.Model):
         blank=True,
         related_name='department_profile',
     )
+    VERIFICATION_CHOICES = [
+        ('PENDING', 'Pending'),
+        ('APPROVED', 'Approved'),
+        ('REJECTED', 'Rejected'),
+    ]
+
+    verification_status = models.CharField(
+        max_length=10,
+        choices=VERIFICATION_CHOICES,
+        default='PENDING',
+    )
     department_name = models.CharField(
         max_length=100,
         unique=True,
@@ -265,6 +276,18 @@ class Company(models.Model):
         ('201-1000', '201-1000'),
         ('1000+', '1000+'),
     ]
+
+    VERIFICATION_CHOICES = [
+        ('PENDING', 'Pending'),
+        ('APPROVED', 'Approved'),
+        ('REJECTED', 'Rejected'),
+    ]
+
+    verification_status = models.CharField(
+        max_length=10,
+        choices=VERIFICATION_CHOICES,
+        default='PENDING',
+    )
 
     name = models.CharField(max_length=150, unique=True)
     industry = models.CharField(max_length=100)

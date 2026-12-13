@@ -1,9 +1,8 @@
+﻿from functools import wraps
 
-from functools import wraps
-
-from django.core.exceptions import ObjectDoesNotExist, PermissionDenied
-from django.contrib.auth.views import redirect_to_login
 from django.conf import settings
+from django.contrib.auth.views import redirect_to_login
+from django.core.exceptions import ObjectDoesNotExist, PermissionDenied
 
 
 def get_user_role(user):
@@ -12,7 +11,6 @@ def get_user_role(user):
     if not user.is_authenticated:
         return 'anonymous'
 
-    # Superusers always retain system administration access.
     if user.is_superuser:
         return 'system_admin'
 
@@ -29,15 +27,28 @@ def get_user_role(user):
             profile = None
 
         if profile is not None:
-            profiles.append(role)
+            profiles.append((role, profile))
 
-    # Multiple profiles or a staff account linked to a portal profile
-    # represent conflicting account assignments.
+    # Conflicting profiles must never be hidden by verification status.
     if len(profiles) > 1:
         return 'conflicted'
 
     if len(profiles) == 1:
-        return 'conflicted' if user.is_staff else profiles[0]
+        role, profile = profiles[0]
+
+        # Staff accounts linked to portal profiles are not administrators.
+        if user.is_staff:
+            return 'conflicted'
+
+        # Student accounts do not require organization verification.
+        if role == 'student':
+            return 'student'
+
+        # Organization accounts require explicit approval.
+        if profile.verification_status != 'APPROVED':
+            return 'unassigned'
+
+        return role
 
     if user.is_staff:
         return 'system_admin'
