@@ -1,51 +1,146 @@
+
 {% extends "portal/base.html" %}
 
 {% block title %}Applicants | ICMS{% endblock %}
 
 {% block content %}
 <div class="container py-4">
-    <div class="mb-4">
-        <h2>Applicants</h2>
-        <h5 class="text-muted">{{ internship.title }}</h5>
-        <p class="text-muted">{{ company.name }}</p>
+
+    <div class="d-flex justify-content-between align-items-center flex-wrap mb-4">
+        <div>
+            <h2>Applicant Management</h2>
+            <h5 class="text-muted">{{ internship.title }}</h5>
+            <p class="text-muted mb-0">{{ company.name }}</p>
+        </div>
+
+        <a href="{% url 'company_internship_list' %}"
+           class="btn btn-outline-secondary">
+            Back to Internships
+        </a>
     </div>
 
-    <div class="card">
-        <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0">
-                <thead class="table-light">
-                    <tr>
-                        <th>Student</th>
-                        <th>Roll Number</th>
-                        <th>Application Status</th>
-                        <th>Applied On</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for application in applications %}
-                        <tr>
-                            <td>
-                                {{ application.student.full_name|default:application.student.name }}
-                            </td>
-                            <td>{{ application.student.roll_no }}</td>
-                            <td>{{ application.status.name }}</td>
-                            <td>{{ application.applied_at|date:"d M Y, H:i" }}</td>
-                        </tr>
-                    {% empty %}
-                        <tr>
-                            <td colspan="4" class="text-center text-muted py-4">
-                                No applications have been received for this internship.
-                            </td>
-                        </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
+    <div class="row g-3 mb-4">
+        <div class="col-md-4">
+            <div class="card shadow-sm">
+                <div class="card-body">
+                    <h6 class="text-muted">Total Applications</h6>
+                    <h3>{{ applications|length }}</h3>
+                </div>
+            </div>
         </div>
     </div>
 
-    <a href="{% url 'company_internship_list' %}"
-       class="btn btn-outline-secondary mt-3">
-        Back to Internships
+    <div class="card shadow-sm">
+        <div class="card-header">
+            <h5 class="mb-0">Received Applications</h5>
+        </div>
+
+        <div class="card-body">
+            {% for application in applications %}
+                <div class="border rounded p-3 mb-3">
+
+                    <div class="d-flex justify-content-between flex-wrap">
+                        <div>
+                            <h5>
+                                {{ application.student.full_name|default:application.student.name }}
+                            </h5>
+
+                            <p class="text-muted mb-1">
+                                Roll Number: {{ application.student.roll_no }}
+                            </p>
+
+                            <p class="text-muted mb-1">
+                                Email: {{ application.student.email }}
+                            </p>
+
+                            <p class="text-muted">
+                                Applied:
+                                {{ application.applied_at|date:"d M Y, H:i" }}
+                            </p>
+                        </div>
+
+                        <div>
+                            <span class="badge bg-primary">
+                                {{ application.status.name }}
+                            </span>
+                        </div>
+                    </div>
+
+                    {% if application.cover_letter %}
+                        <div class="mt-2">
+                            <strong>Cover Letter</strong>
+                            <p>{{ application.cover_letter|linebreaksbr }}</p>
+                        </div>
+                    {% endif %}
+
+                    <hr>
+
+                    <form method="post"
+                          action="{% url 'company_application_status_update' application.id %}">
+                        {% csrf_token %}
+
+                        <div class="row g-2 align-items-end">
+                            <div class="col-md-4">
+                                <label class="form-label">
+                                    Update Application Status
+                                </label>
+
+                                <select name="status"
+                                        class="form-select"
+                                        required>
+                                    <option value="">Choose status</option>
+                                    {% for status in status_options %}
+                                        <option value="{{ status.id }}">
+                                            {{ status.name }}
+                                        </option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+
+                            <div class="col-md-5">
+                                <label class="form-label">
+                                    Review Remarks
+                                </label>
+
+                                <input type="text"
+                                       name="note"
+                                       maxlength="500"
+                                       class="form-control"
+                                       placeholder="Optional feedback">
+                            </div>
+
+                            <div class="col-md-3">
+                                <button type="submit"
+                                        class="btn btn-primary w-100">
+                                    Save Status
+                                </button>
+                            </div>
+                        </div>
+                    </form>
+
+<div class="mt-3 d-flex gap-2 flex-wrap">
+    <a href="{% url 'company_interview_create' application.id %}"
+       class="btn btn-outline-primary btn-sm">
+        Schedule Interview
     </a>
+
+    {% if application.status.name != 'REJECTED' and application.status.name != 'WITHDRAWN' %}
+        <a href="{% url 'company_offer_create' application.id %}"
+           class="btn btn-outline-success btn-sm">
+            Issue Offer
+        </a>
+    {% endif %}
+</div>
+
+                </div>
+            {% empty %}
+                <div class="text-center text-muted py-5">
+                    <h5>No applications received yet.</h5>
+                    <p>Applications will appear here when students apply.</p>
+                </div>
+            {% endfor %}
+        </div>
+    </div>
+
 </div>
 {% endblock %}

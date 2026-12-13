@@ -150,7 +150,7 @@
                 <div class="border-bottom pb-3 mb-3">
                     <h6>{{ interview.application.internship.title }}</h6>
                     <p class="small mb-1">
-                        {{ interview.interview_date|date:"M d, Y · H:i" }}
+                        {{ interview.interview_date|date:"M d, Y" }} at {{ interview.interview_date|date:"H:i" }}
                     </p>
                     <p class="small text-muted mb-2">
                         {{ interview.mode }} &middot; {{ interview.result }}

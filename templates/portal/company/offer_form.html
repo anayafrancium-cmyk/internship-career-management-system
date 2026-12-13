@@ -1,0 +1,59 @@
+
+{% extends "portal/base.html" %}
+
+{% block title %}Issue Offer | ICMS{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <div class="card shadow-sm">
+        <div class="card-header">
+            <h4 class="mb-0">Issue Internship Offer</h4>
+        </div>
+
+        <div class="card-body">
+            <p>
+                <strong>Applicant:</strong>
+                {{ application.student.full_name|default:application.student.name }}
+            </p>
+            <p>
+                <strong>Internship:</strong> {{ application.internship.title }}
+            </p>
+
+            <div class="alert alert-info">
+                The student will receive this offer in their dashboard and can
+                accept or decline it.
+            </div>
+
+            <form method="post">
+                {% csrf_token %}
+
+                {% for field in form %}
+                    <div class="mb-3">
+                        <label class="form-label" for="{{ field.id_for_label }}">
+                            {{ field.label }}
+                        </label>
+                        {{ field }}
+
+                        {% for error in field.errors %}
+                            <div class="text-danger small">{{ error }}</div>
+                        {% endfor %}
+                    </div>
+                {% endfor %}
+
+                {% for error in form.non_field_errors %}
+                    <div class="alert alert-danger">{{ error }}</div>
+                {% endfor %}
+
+                <button type="submit" class="btn btn-success">
+                    Issue Offer
+                </button>
+
+                <a href="{% url 'company_applicants' application.internship_id %}"
+                   class="btn btn-outline-secondary">
+                    Cancel
+                </a>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
