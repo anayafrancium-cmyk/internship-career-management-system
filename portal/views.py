@@ -14,7 +14,10 @@ from django.shortcuts import render, get_object_or_404, redirect
 from django.views.decorators.http import require_POST
 
 from django.core.exceptions import ValidationError
-from .services import submit_application
+from .services import (
+    submit_application,
+    update_application_status,
+)
 
 
 from .models import Interview, Offer, Placement
@@ -32,6 +35,7 @@ from .models import (
     Student,
     Skill, 
     StudentSkill,
+    ApplicationStatus,
 )
 
 from .forms import (
@@ -46,6 +50,9 @@ from .forms import (
     StudentSelfProfileForm,
     StudentSkillForm,
     ResumeUploadForm,
+    ApplicationStatusTransitionForm,
+    InterviewForm,
+    OfferForm,
 )
 
 
@@ -1166,11 +1173,81 @@ def company_applicants(request, internship_id):
         .order_by('-applied_at')
     )
 
+    status_options = ApplicationStatus.objects.filter(
+        name__in=[
+            'UNDER_REVIEW',
+            'SHORTLISTED',
+            'INTERVIEWED',
+            'REJECTED',
+        ]
+    ).order_by('name')
     return render(request, 'portal/company/applicants.html', {
         'company': company,
         'internship': internship,
         'applications': applications,
+        'status_options': status_options,
     })
+
+
+@role_required('company')
+@require_POST
+def company_application_status_update(request, application_id):
+    """Allow a company to update an application belonging to its internship."""
+    company = _get_company_for_user(request.user)
+
+    if company is None:
+        messages.error(request, 'No company profile is linked to your account.')
+        return redirect('home')
+
+    application = get_object_or_404(
+        Application.objects.select_related(
+            'internship',
+            'status',
+            'student',
+        ),
+        pk=application_id,
+        internship__company=company,
+    )
+
+    form = ApplicationStatusTransitionForm(request.POST)
+
+    # Companies can review, shortlist, interview, or reject.
+    # OFFERED and ACCEPTED are handled by the offer workflow.
+    form.fields['status'].queryset = ApplicationStatus.objects.filter(
+        name__in=[
+            'UNDER_REVIEW',
+            'SHORTLISTED',
+            'INTERVIEWED',
+            'REJECTED',
+        ]
+    ).order_by('name')
+
+    if form.is_valid():
+        new_status = form.cleaned_data['status'].name
+        note = form.cleaned_data['note']
+
+        try:
+            update_application_status(
+                application,
+                new_status,
+                note=note,
+            )
+            messages.success(
+                request,
+                f"Application status updated to {new_status}."
+            )
+        except ValidationError as exc:
+            messages.error(request, ' '.join(exc.messages))
+        except (IntegrityError, ValueError) as exc:
+            messages.error(request, f'Unable to update application: {exc}')
+    else:
+        messages.error(request, 'Please select a valid application status.')
+
+    return redirect(
+        'company_applicants',
+        internship_id=application.internship_id,
+    )
+
 
 def _get_logged_in_student(request):
     """Return only the student explicitly linked to this authenticated account."""
@@ -1178,6 +1255,126 @@ def _get_logged_in_student(request):
         return None
 
     return Student.objects.filter(user=request.user).first()
+
+
+@role_required('company')
+def company_interview_create(request, application_id):
+    """Schedule an interview for an application owned by this company."""
+    company = _get_company_for_user(request.user)
+
+    if company is None:
+        messages.error(request, 'No company profile is linked to your account.')
+        return redirect('home')
+
+    application = get_object_or_404(
+        Application.objects.select_related('internship', 'student', 'status'),
+        pk=application_id,
+        internship__company=company,
+    )
+
+    form = InterviewForm(
+        request.POST or None,
+        fixed_application=application,
+    )
+
+    if request.method == 'POST' and form.is_valid():
+        try:
+            with transaction.atomic():
+                interview = form.save(commit=False)
+                interview.application = application
+                interview.full_clean()
+                interview.save()
+
+                if form.cleaned_data.get('log_status'):
+                    update_application_status(
+                        application,
+                        'INTERVIEWED',
+                        note='Application moved to INTERVIEWED when an interview was scheduled.',
+                    )
+
+            messages.success(request, 'Interview scheduled successfully.')
+            return redirect(
+                'company_applicants',
+                internship_id=application.internship_id,
+            )
+
+        except ValidationError as exc:
+            messages.error(request, ' '.join(exc.messages))
+        except IntegrityError:
+            messages.error(
+                request,
+                'This interview round already exists or conflicts with a database constraint.',
+            )
+
+    return render(
+        request,
+        'portal/company/interview_form.html',
+        {
+            'form': form,
+            'application': application,
+        },
+    )
+
+
+@role_required('company')
+def company_offer_create(request, application_id):
+    """Issue an offer for an application owned by this company."""
+    company = _get_company_for_user(request.user)
+
+    if company is None:
+        messages.error(request, 'No company profile is linked to your account.')
+        return redirect('home')
+
+    application = get_object_or_404(
+        Application.objects.select_related('internship', 'student', 'status'),
+        pk=application_id,
+        internship__company=company,
+    )
+
+    form = OfferForm(
+        request.POST or None,
+        fixed_application=application,
+    )
+
+    if request.method == 'POST' and form.is_valid():
+        try:
+            with transaction.atomic():
+                offer = form.save(commit=False)
+                offer.application = application
+                offer.full_clean()
+                offer.save()
+
+                update_application_status(
+                    application,
+                    'OFFERED',
+                    note='An internship offer was issued to the student.',
+                )
+
+            messages.success(
+                request,
+                'Offer issued successfully. The student can now respond to it.',
+            )
+            return redirect(
+                'company_applicants',
+                internship_id=application.internship_id,
+            )
+
+        except ValidationError as exc:
+            messages.error(request, ' '.join(exc.messages))
+        except IntegrityError:
+            messages.error(
+                request,
+                'An offer already exists or conflicts with a database constraint.',
+            )
+
+    return render(
+        request,
+        'portal/company/offer_form.html',
+        {
+            'form': form,
+            'application': application,
+        },
+    )
 
 
 

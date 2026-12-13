@@ -141,6 +141,24 @@ urlpatterns = [
         views.company_portal_contact_delete,
         name='company_portal_contact_delete',
         ),
+    
+    path(
+        'company/applications/<int:application_id>/status/',
+        views.company_application_status_update,
+        name='company_application_status_update',
+        ),
+    
+    path(
+        'company/applications/<int:application_id>/interview/',
+        views.company_interview_create,
+        name='company_interview_create',
+    ),
+    path(
+        'company/applications/<int:application_id>/offer/',
+        views.company_offer_create,
+        name='company_offer_create',
+    ),
+
 
     # Student portal
     path('dashboard/', views.student_dashboard, name='student_dashboard'),

@@ -25,6 +25,9 @@ from .models import (
     Skill,
     Student,
     StudentSkill,
+    ApplicationStatus,
+    Interview,
+    Offer,
 )
 from django.contrib.auth.models import AnonymousUser
 
@@ -1120,6 +1123,218 @@ class CompanyPortalTests(TestCase):
                 company=self.company,
             ).exists()
         )
+
+    def make_application(self, company=None, roll_no='RECRUITMENT_TEST'):
+        """Create an application for recruitment workflow tests."""
+        student, user = make_student(
+            roll_no=roll_no,
+            email=f'{roll_no.lower()}@example.com',
+        )
+        resume = make_resume(student)
+
+        if company is None:
+            internship = self.own_internship
+        else:
+            internship = make_internship(
+                company=company,
+                title=f'{roll_no} Internship',
+            )
+
+        submitted, _ = ApplicationStatus.objects.get_or_create(
+            name='SUBMITTED'
+        )
+
+        application = Application.objects.create(
+            student=student,
+            internship=internship,
+            resume=resume,
+            status=submitted,
+            cover_letter='Recruitment workflow test.',
+        )
+
+        return application, student, user
+
+    def test_company_can_update_own_application_status(self):
+        application, student, student_user = self.make_application()
+
+        under_review, _ = ApplicationStatus.objects.get_or_create(
+            name='UNDER_REVIEW'
+        )
+
+        response = self.client.post(
+            reverse(
+                'company_application_status_update',
+                args=[application.pk],
+            ),
+            {
+                'status': under_review.pk,
+                'note': 'Profile reviewed.',
+            },
+        )
+
+        self.assertRedirects(
+            response,
+            reverse('company_applicants', args=[self.own_internship.pk]),
+        )
+
+        application.refresh_from_db()
+        self.assertEqual(application.status.name, 'UNDER_REVIEW')
+
+        self.assertTrue(
+            ApplicationStatusHistory.objects.filter(
+                application=application,
+                status=under_review,
+                note='Profile reviewed.',
+            ).exists()
+        )
+
+    def test_company_cannot_update_foreign_application(self):
+        application, student, student_user = self.make_application(
+            company=self.other_company,
+            roll_no='FOREIGN_APPLICATION',
+        )
+
+        under_review, _ = ApplicationStatus.objects.get_or_create(
+            name='UNDER_REVIEW'
+        )
+
+        response = self.client.post(
+            reverse(
+                'company_application_status_update',
+                args=[application.pk],
+            ),
+            {
+                'status': under_review.pk,
+                'note': 'Unauthorized update.',
+            },
+        )
+
+        self.assertEqual(response.status_code, 404)
+
+        application.refresh_from_db()
+        self.assertEqual(application.status.name, 'SUBMITTED')
+
+    def test_company_can_schedule_interview_for_own_application(self):
+        application, student, student_user = self.make_application(
+            roll_no='INTERVIEW_TEST',
+        )
+
+        interview_date = (
+            TODAY + datetime.timedelta(days=5)
+        ).strftime('%Y-%m-%d') + 'T10:00'
+
+        response = self.client.post(
+            reverse(
+                'company_interview_create',
+                args=[application.pk],
+            ),
+            {
+                'interview_round': '1',
+                'interview_date': interview_date,
+                'mode': 'ONLINE',
+                'interview_location': 'Online meeting',
+                'interviewer_name': 'HR Manager',
+                'interviewer_email': 'hr@example.com',
+                'result': 'PENDING',
+                'feedback': '',
+                'log_status': 'on',
+            },
+        )
+
+        self.assertRedirects(
+            response,
+            reverse('company_applicants', args=[self.own_internship.pk]),
+        )
+
+        self.assertTrue(
+            Interview.objects.filter(
+                application=application,
+                interview_round=1,
+                mode='ONLINE',
+            ).exists()
+        )
+
+        application.refresh_from_db()
+        self.assertEqual(application.status.name, 'INTERVIEWED')
+
+    def test_company_can_issue_offer_for_own_application(self):
+        application, student, student_user = self.make_application(
+            roll_no='OFFER_TEST',
+        )
+
+        response = self.client.post(
+            reverse(
+                'company_offer_create',
+                args=[application.pk],
+            ),
+            {
+                'stipend': '25000.00',
+                'offered_duration': '3',
+                'joining_date': (
+                    TODAY + datetime.timedelta(days=30)
+                ).isoformat(),
+                'offer_expiry_date': (
+                    TODAY + datetime.timedelta(days=14)
+                ).isoformat(),
+            },
+        )
+
+        self.assertRedirects(
+            response,
+            reverse('company_applicants', args=[self.own_internship.pk]),
+        )
+
+        offer = Offer.objects.get(application=application)
+        self.assertEqual(offer.status, 'PENDING')
+        self.assertEqual(offer.stipend, Decimal('25000.00'))
+
+        application.refresh_from_db()
+        self.assertEqual(application.status.name, 'OFFERED')
+
+    def test_student_can_accept_own_offer(self):
+        application, student, student_user = self.make_application(
+            roll_no='STUDENT_ACCEPT_TEST',
+        )
+
+        offer = Offer.objects.create(
+            application=application,
+            stipend=Decimal('25000.00'),
+            offered_duration=3,
+            joining_date=TODAY + datetime.timedelta(days=30),
+            offer_expiry_date=TODAY + datetime.timedelta(days=14),
+        )
+
+        self.client.logout()
+        self.client.force_login(student_user)
+
+        response = self.client.post(
+            reverse('student_offer_response', args=[offer.pk]),
+            {'decision': 'ACCEPTED'},
+        )
+
+        self.assertEqual(response.status_code, 302)
+
+        offer.refresh_from_db()
+        application.refresh_from_db()
+
+        self.assertEqual(offer.status, 'ACCEPTED')
+        self.assertEqual(application.status.name, 'ACCEPTED')
+
+    def test_company_cannot_access_foreign_recruitment_actions(self):
+        application, student, student_user = self.make_application(
+            company=self.other_company,
+            roll_no='FOREIGN_RECRUITMENT',
+        )
+
+        urls = [
+            reverse('company_interview_create', args=[application.pk]),
+            reverse('company_offer_create', args=[application.pk]),
+        ]
+
+        for url in urls:
+            with self.subTest(url=url):
+                response = self.client.get(url)
+                self.assertEqual(response.status_code, 404)
 
         
            
