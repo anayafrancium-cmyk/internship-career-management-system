@@ -162,15 +162,30 @@ def apply(request, internship_id):
         {'form': form, 'internship': internship}
     )
 
+
+@login_required
 def application_success(request):
-    """Confirmation page shown after a successful application."""
+    """Show confirmation only to the student who submitted the application."""
     app_id = request.session.get('last_application_id')
-    application = (Application.objects
-                   .select_related('student', 'internship')
-                   .filter(pk=app_id).first()) if app_id else None
+    student = Student.objects.filter(user=request.user).first()
+
+    application = None
+    if app_id and student:
+        application = (
+            Application.objects
+            .select_related('student', 'internship')
+            .filter(pk=app_id, student=student)
+            .first()
+        )
+
     if application is None:
         return redirect('internship_list')
-    return render(request, 'portal/success.html', {'application': application})
+
+    return render(
+        request,
+        'portal/success.html',
+        {'application': application}
+    )
 
 
 # ==========================================================
