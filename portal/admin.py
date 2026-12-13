@@ -27,17 +27,21 @@ class StatusHistoryInline(admin.TabularInline):
 
 @admin.register(Student)
 class StudentAdmin(admin.ModelAdmin):
-    list_display = ('roll_no', 'full_name', 'email', 'current_semester', 'cgpa', 'program')
+    list_display = ('roll_no', 'full_name', 'email', 'current_semester', 'cgpa', 'program', 'user')
     list_filter = ('program', 'current_semester')
     search_fields = ('roll_no', 'first_name', 'last_name', 'name', 'email')
 
 
 @admin.register(Company)
 class CompanyAdmin(admin.ModelAdmin):
-    list_display = ('name', 'industry', 'company_email', 'location', 'company_size')
+    list_display = ('name', 'industry', 'company_email', 'location', 'company_size', 'user')
     list_filter = ('industry', 'company_size')
     search_fields = ('name', 'company_email', 'location')
 
+@admin.register(Department)
+class DepartmentAdmin(admin.ModelAdmin):
+    list_display = ('department_code', 'department_name', 'user')
+    search_fields = ('department_code', 'department_name')
 
 @admin.register(CompanyContact)
 class CompanyContactAdmin(admin.ModelAdmin):
@@ -104,7 +108,6 @@ class ProgramAdmin(admin.ModelAdmin):
 
 
 for model in (
-    Department,
     Skill,
     StudentSkill,
     InternshipSkill,

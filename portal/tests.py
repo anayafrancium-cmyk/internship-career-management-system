@@ -9,6 +9,8 @@ from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from django.urls import reverse
+from portal.permissions import get_user_role
+
 
 from .models import (
     Application,
@@ -23,6 +25,7 @@ from .models import (
     Skill,
     Student,
 )
+from django.contrib.auth.models import AnonymousUser
 
 
 User = get_user_model()
@@ -446,8 +449,8 @@ class StaffManagementTests(TestCase):
 
             self.assertEqual(
                 response.status_code,
-                302,
-                f'Non-staff user should be redirected from {url}',
+                403,
+                f'Non-staff user should be forbidden from {url}',
             )
 
     def test_program_form_has_no_debug_output(self):
@@ -854,3 +857,102 @@ class AuthenticationAndStudentSecurityTests(TestCase):
         response = self.client.get(reverse('student_dashboard'))
 
         self.assertRedirects(response, reverse('home'))
+
+
+# TEST CASE
+class UserRoleResolutionTests(TestCase):
+
+    def test_unlinked_staff_user_is_system_admin(self):
+        user = User.objects.create_user(
+            username='admin_role_test',
+            password='password123',
+            is_staff=True,
+        )
+        self.assertEqual(get_user_role(user), 'system_admin')
+
+    def test_superuser_is_system_admin(self):
+        user = User.objects.create_superuser(
+            username='superadmin_role_test',
+            password='password123',
+            email='superadmin@example.com',
+        )
+        self.assertEqual(get_user_role(user), 'system_admin')
+
+    def test_unlinked_regular_user_is_unassigned(self):
+        user = User.objects.create_user(
+            username='unassigned_role_test',
+            password='password123',
+        )
+        self.assertEqual(get_user_role(user), 'unassigned')
+
+    def test_anonymous_user_has_anonymous_role(self):
+        self.assertEqual(get_user_role(AnonymousUser()), 'anonymous')
+
+    def test_company_user_resolves_to_company_role(self):
+        user = User.objects.create_user(
+            username='company_role_test',
+            password='password123',
+        )
+
+        Company.objects.create(
+            name='Role Test Company',
+            industry='Technology',
+            company_email='roles@company.com',
+            location='Lahore',
+            user=user,
+        )
+
+        self.assertEqual(get_user_role(user), 'company')
+
+    def test_department_user_resolves_to_department_role(self):
+        user = User.objects.create_user(
+            username='department_role_test',
+            password='password123',
+        )
+
+        Department.objects.create(
+            department_name='Role Test Department',
+            department_code='RTD',
+            user=user,
+        )
+
+        self.assertEqual(get_user_role(user), 'department')
+
+    def test_user_with_multiple_profiles_is_conflicted(self):
+        user = User.objects.create_user(
+            username='conflicted_role_test',
+            password='password123',
+        )
+
+        Company.objects.create(
+            name='Conflicted Test Company',
+            industry='Technology',
+            company_email='conflict@company.com',
+            location='Lahore',
+            user=user,
+        )
+
+        Department.objects.create(
+            department_name='Conflicted Test Department',
+            department_code='CTD',
+            user=user,
+        )
+
+        self.assertEqual(get_user_role(user), 'conflicted')
+
+    def test_staff_user_with_company_profile_is_conflicted(self):
+        user = User.objects.create_user(
+            username='staff_company_test',
+            password='password123',
+            is_staff=True,
+        )
+
+        Company.objects.create(
+            name='Staff Company',
+            industry='Technology',
+            company_email='staff@company.com',
+            location='Lahore',
+            user=user,
+        )
+
+        self.assertEqual(get_user_role(user), 'conflicted')

@@ -6,7 +6,7 @@ and returns an HTML page.
 
 import datetime
 from django.contrib import messages
-from django.contrib.admin.views.decorators import staff_member_required
+from .permissions import system_admin_required
 from django.contrib.auth.decorators import login_required
 from django.db import IntegrityError, transaction
 from django.db.models.deletion import ProtectedError
@@ -199,7 +199,7 @@ def application_success(request):
 
 # ---------------- DEPARTMENT VIEWS ----------------
 
-@staff_member_required
+@system_admin_required
 def department_list(request):
     departments = Department.objects.all().order_by('department_name')
 
@@ -210,7 +210,7 @@ def department_list(request):
     )
 
 
-@staff_member_required
+@system_admin_required
 def department_create(request):
     if request.method == 'POST':
         form = DepartmentForm(request.POST)
@@ -229,7 +229,7 @@ def department_create(request):
     )
 
 
-@staff_member_required
+@system_admin_required
 def department_edit(request, department_id):
     department = get_object_or_404(Department, pk=department_id)
 
@@ -250,7 +250,7 @@ def department_edit(request, department_id):
     )
 
 
-@staff_member_required
+@system_admin_required
 @require_POST
 def department_delete(request, department_id):
     department = get_object_or_404(Department, pk=department_id)
@@ -269,7 +269,7 @@ def department_delete(request, department_id):
 
 # ---------------- PROGRAM VIEWS ----------------
 
-@staff_member_required
+@system_admin_required
 def program_list(request):
     programs = (
         Program.objects
@@ -285,7 +285,7 @@ def program_list(request):
     )
 
 
-@staff_member_required
+@system_admin_required
 def program_create(request):
     if request.method == 'POST':
         form = ProgramForm(request.POST)
@@ -304,7 +304,7 @@ def program_create(request):
     )
 
 
-@staff_member_required
+@system_admin_required
 def program_edit(request, program_id):
     program = get_object_or_404(Program, pk=program_id)
 
@@ -325,7 +325,7 @@ def program_edit(request, program_id):
     )
 
 
-@staff_member_required
+@system_admin_required
 @require_POST
 def program_delete(request, program_id):
     program = get_object_or_404(Program, pk=program_id)
@@ -346,7 +346,7 @@ def program_delete(request, program_id):
 
 # ---------- COMPANY MANAGEMENT ----------
 
-@staff_member_required
+@system_admin_required
 def company_list(request):
     companies = Company.objects.all().order_by('name')
 
@@ -355,7 +355,7 @@ def company_list(request):
     })
 
 
-@staff_member_required
+@system_admin_required
 def company_create(request):
     if request.method == 'POST':
         form = CompanyForm(request.POST)
@@ -373,7 +373,7 @@ def company_create(request):
     })
 
 
-@staff_member_required
+@system_admin_required
 def company_edit(request, company_id):
     company = get_object_or_404(Company, pk=company_id)
 
@@ -393,7 +393,7 @@ def company_edit(request, company_id):
     })
 
 
-@staff_member_required
+@system_admin_required
 @require_POST
 def company_delete(request, company_id):
     company = get_object_or_404(Company, pk=company_id)
@@ -422,7 +422,7 @@ def company_delete(request, company_id):
 
 # ---------- COMPANY CONTACT MANAGEMENT ----------
 
-@staff_member_required
+@system_admin_required
 def company_contacts(request, company_id):
     company = get_object_or_404(Company, pk=company_id)
 
@@ -436,7 +436,7 @@ def company_contacts(request, company_id):
     })
 
 
-@staff_member_required
+@system_admin_required
 def company_contact_create(request, company_id):
     company = get_object_or_404(Company, pk=company_id)
 
@@ -463,7 +463,7 @@ def company_contact_create(request, company_id):
     })
 
 
-@staff_member_required
+@system_admin_required
 def company_contact_edit(request, contact_id):
     contact = get_object_or_404(
         CompanyContact.objects.select_related('company'),
@@ -493,7 +493,7 @@ def company_contact_edit(request, contact_id):
     })
 
 
-@staff_member_required
+@system_admin_required
 @require_POST
 def company_contact_delete(request, contact_id):
     contact = get_object_or_404(CompanyContact, pk=contact_id)
@@ -518,7 +518,7 @@ def company_contact_delete(request, contact_id):
 
 # ---------- INTERNSHIP MANAGEMENT ----------
 
-@staff_member_required
+@system_admin_required
 def internship_management_list(request):
     internships = (
         Internship.objects
@@ -565,7 +565,7 @@ def save_internship_skills(form, internship):
 
 
 
-@staff_member_required
+@system_admin_required
 def internship_create(request):
     if request.method == 'POST':
         form = InternshipForm(request.POST)
@@ -594,7 +594,7 @@ def internship_create(request):
     )
 
 
-@staff_member_required
+@system_admin_required
 def internship_edit(request, internship_id):
     internship = get_object_or_404(Internship, id=internship_id)
 
