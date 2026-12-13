@@ -8,3 +8,4 @@ build/
 .env
 .vscode/
 db.sqlite3
+backups/
