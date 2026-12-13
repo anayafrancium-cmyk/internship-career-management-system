@@ -56,6 +56,7 @@ def make_company(name='Acme'):
         industry='IT',
         company_email=f'hr-{unique_suffix}@example.com',
         location='Lahore',
+        verification_status='APPROVED',
     )
 
 
@@ -909,6 +910,7 @@ class UserRoleResolutionTests(TestCase):
             company_email='roles@company.com',
             location='Lahore',
             user=user,
+            verification_status='APPROVED',
         )
 
         self.assertEqual(get_user_role(user), 'company')
@@ -923,6 +925,7 @@ class UserRoleResolutionTests(TestCase):
             department_name='Role Test Department',
             department_code='RTD',
             user=user,
+            verification_status='APPROVED',
         )
 
         self.assertEqual(get_user_role(user), 'department')
@@ -939,12 +942,14 @@ class UserRoleResolutionTests(TestCase):
             company_email='conflict@company.com',
             location='Lahore',
             user=user,
+            verification_status='APPROVED',
         )
 
         Department.objects.create(
             department_name='Conflicted Test Department',
             department_code='CTD',
             user=user,
+            verification_status='APPROVED',
         )
 
         self.assertEqual(get_user_role(user), 'conflicted')
@@ -962,6 +967,7 @@ class UserRoleResolutionTests(TestCase):
             company_email='staff@company.com',
             location='Lahore',
             user=user,
+            verification_status='APPROVED',
         )
 
         self.assertEqual(get_user_role(user), 'conflicted')
@@ -1503,6 +1509,7 @@ class DepartmentPortalTests(TestCase):
             user=self.department_user,
             department_name='Computer Science',
             department_code='CS',
+            verification_status='APPROVED',
         )
 
         # Another department, used to test isolation
@@ -1515,6 +1522,7 @@ class DepartmentPortalTests(TestCase):
             user=self.other_department_user,
             department_name='Software Engineering',
             department_code='SE',
+            verification_status='APPROVED',
         )
 
         self.program = Program.objects.create(
