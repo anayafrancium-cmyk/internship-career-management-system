@@ -16,6 +16,10 @@ from django.views.decorators.http import require_POST
 from django.core.exceptions import ValidationError
 from .services import submit_application
 
+
+from .models import Interview, Offer, Placement
+from .services import respond_to_offer
+
 from .models import (
     Application,
     Company,
@@ -619,3 +623,110 @@ def internship_edit(request, internship_id):
             'page_title': 'Edit Internship',
         }
     )
+
+
+
+def _get_logged_in_student(request):
+    """Resolve a student only through the authenticated Django account."""
+    student = Student.objects.filter(user=request.user).first()
+
+    if student:
+        return student
+
+    # Support legacy accounts linked by roll number or email.
+    student = Student.objects.filter(
+        roll_no__iexact=request.user.username
+    ).first()
+
+    if student:
+        return student
+
+    if request.user.email:
+        return Student.objects.filter(
+            email__iexact=request.user.email
+        ).first()
+
+    return None
+
+
+@login_required
+def student_dashboard(request):
+    """Show the authenticated student's internship activity."""
+    student = _get_logged_in_student(request)
+
+    if student is None:
+        messages.error(
+            request,
+            'No student profile is linked to your account.'
+        )
+        return redirect('home')
+
+    applications = (
+        Application.objects
+        .filter(student=student)
+        .select_related('internship', 'status', 'internship__company')
+        .order_by('-applied_at')
+    )
+
+    offers = (
+        Offer.objects
+        .filter(application__student=student)
+        .select_related('application__internship')
+        .order_by('-offer_date')
+    )
+
+    interviews = (
+        Interview.objects
+        .filter(application__student=student)
+        .select_related('application__internship')
+        .order_by('-interview_date')
+    )
+
+    placements = (
+        Placement.objects
+        .filter(offer__application__student=student)
+        .select_related('offer__application__internship')
+        .order_by('-start_date')
+    )
+
+    return render(
+        request,
+        'portal/student_dashboard.html',
+        {
+            'student': student,
+            'applications': applications,
+            'offers': offers,
+            'interviews': interviews,
+            'placements': placements,
+        }
+    )
+
+
+@login_required
+@require_POST
+def student_offer_response(request, offer_id):
+    """Allow a student to respond only to their own pending offer."""
+    student = _get_logged_in_student(request)
+
+    if student is None:
+        messages.error(request, 'Student profile not found.')
+        return redirect('home')
+
+    offer = get_object_or_404(
+        Offer.objects.select_related('application'),
+        pk=offer_id,
+        application__student=student,
+    )
+
+    decision = request.POST.get('decision', '').upper()
+
+    try:
+        respond_to_offer(offer, decision)
+        messages.success(
+            request,
+            f'Your offer response was recorded: {decision}.'
+        )
+    except ValidationError as error:
+        messages.error(request, ' '.join(error.messages))
+
+    return redirect('student_dashboard')

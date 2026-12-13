@@ -64,5 +64,14 @@ urlpatterns = [
         name='internship_edit'
     ),
     
-    
+    path(
+        'dashboard/',
+        views.student_dashboard,
+        name='student_dashboard'
+    ),
+    path(
+        'offers/<int:offer_id>/respond/',
+        views.student_offer_response,
+        name='student_offer_response'
+    ),
 ]
