@@ -354,8 +354,28 @@ class ResumeUploadForm(forms.ModelForm):
 
     def clean_file(self):
         f = self.cleaned_data.get('file')
-        if f and f.size > MAX_RESUME_MB * 1024 * 1024:
-            raise forms.ValidationError(f'Resume must be under {MAX_RESUME_MB} MB.')
+
+        if not f:
+            return f
+
+        if f.size > MAX_RESUME_MB * 1024 * 1024:
+            raise forms.ValidationError(
+                f'Resume must be under {MAX_RESUME_MB} MB.'
+            )
+
+        # Check the actual file signature, not just its extension.
+        try:
+            f.seek(0)
+            signature = f.read(5)
+            f.seek(0)
+        except (AttributeError, OSError):
+            raise forms.ValidationError('Unable to read the uploaded file.')
+
+        if signature != b'%PDF-':
+            raise forms.ValidationError(
+                'Invalid PDF file. Please upload a genuine PDF document.'
+            )
+
         return f
 
     def clean_title(self):

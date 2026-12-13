@@ -136,13 +136,40 @@ urlpatterns = [
         views.company_portal_contact_edit,
         name='company_portal_contact_edit',
     ),
-    path( 
+    path(
         'company/contacts/<int:contact_id>/delete/',
         views.company_portal_contact_delete,
         name='company_portal_contact_delete',
-    ),
-    
+        ),
+
     # Student portal
     path('dashboard/', views.student_dashboard, name='student_dashboard'),
     path('offers/<int:offer_id>/respond/', views.student_offer_response, name='student_offer_response'),
+
+        path('student/profile/', views.student_profile, name='student_profile'),
+
+    path('student/skills/', views.student_skill_list, name='student_skill_list'),
+    path('student/skills/add/', views.student_skill_create, name='student_skill_create'),
+    path(
+        'student/skills/<int:skill_id>/edit/',
+        views.student_skill_edit,
+        name='student_skill_edit',
+    ),
+    path(
+        'student/skills/<int:skill_id>/delete/',
+        views.student_skill_delete,
+        name='student_skill_delete',
+    ),
+
+    path('student/resumes/', views.student_resume_list, name='student_resume_list'),
+    path(
+        'student/resumes/<int:resume_id>/download/',
+        views.student_resume_download,
+        name='student_resume_download',
+    ),
+    path(
+        'student/resumes/<int:resume_id>/delete/',
+        views.student_resume_delete,
+        name='student_resume_delete',
+    ),
 ]

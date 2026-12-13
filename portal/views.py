@@ -30,6 +30,8 @@ from .models import (
     Program,
     Resume,
     Student,
+    Skill, 
+    StudentSkill,
 )
 
 from .forms import (
@@ -41,6 +43,9 @@ from .forms import (
     InternshipForm,
     ProgramForm,
     StudentForm,
+    StudentSelfProfileForm,
+    StudentSkillForm,
+    ResumeUploadForm,
 )
 
 
@@ -1257,3 +1262,203 @@ def student_offer_response(request, offer_id):
         messages.error(request, ' '.join(error.messages))
 
     return redirect('student_dashboard')
+
+
+# ==========================================================
+# STUDENT SELF-SERVICE PORTAL
+# ==========================================================
+
+@role_required('student')
+def student_profile(request):
+    student = _get_logged_in_student(request)
+
+    if student is None:
+        messages.error(request, 'No student profile is linked to your account.')
+        return redirect('home')
+
+    form = StudentSelfProfileForm(
+        request.POST or None,
+        instance=student,
+    )
+
+    if request.method == 'POST' and form.is_valid():
+        form.save()
+        messages.success(request, 'Your contact information was updated.')
+        return redirect('student_profile')
+
+    return render(request, 'portal/student/profile.html', {
+        'student': student,
+        'form': form,
+    })
+
+
+@role_required('student')
+def student_skill_list(request):
+    student = _get_logged_in_student(request)
+
+    if student is None:
+        return redirect('home')
+
+    skills = (
+        StudentSkill.objects
+        .filter(student=student)
+        .select_related('skill')
+        .order_by('skill__name')
+    )
+
+    return render(request, 'portal/student/skills.html', {
+        'skills': skills,
+    })
+
+
+@role_required('student')
+def student_skill_create(request):
+    student = _get_logged_in_student(request)
+
+    if student is None:
+        return redirect('home')
+
+    form = StudentSkillForm(
+        request.POST or None,
+        student=student,
+    )
+
+    if request.method == 'POST' and form.is_valid():
+        student_skill = form.save(commit=False)
+        student_skill.student = student
+        student_skill.save()
+        messages.success(request, 'Skill added to your profile.')
+        return redirect('student_skill_list')
+
+    return render(request, 'portal/student/skill_form.html', {
+        'form': form,
+        'page_title': 'Add Skill',
+    })
+
+
+@role_required('student')
+def student_skill_edit(request, skill_id):
+    student = _get_logged_in_student(request)
+
+    if student is None:
+        return redirect('home')
+
+    student_skill = get_object_or_404(
+        StudentSkill,
+        pk=skill_id,
+        student=student,
+    )
+
+    form = StudentSkillForm(
+        request.POST or None,
+        instance=student_skill,
+        student=student,
+    )
+
+    if request.method == 'POST' and form.is_valid():
+        form.save()
+        messages.success(request, 'Skill updated.')
+        return redirect('student_skill_list')
+
+    return render(request, 'portal/student/skill_form.html', {
+        'form': form,
+        'page_title': 'Edit Skill',
+    })
+
+
+@role_required('student')
+@require_POST
+def student_skill_delete(request, skill_id):
+    student = _get_logged_in_student(request)
+
+    if student is None:
+        return redirect('home')
+
+    student_skill = get_object_or_404(
+        StudentSkill,
+        pk=skill_id,
+        student=student,
+    )
+    student_skill.delete()
+
+    messages.success(request, 'Skill removed from your profile.')
+    return redirect('student_skill_list')
+
+
+@role_required('student')
+def student_resume_list(request):
+    student = _get_logged_in_student(request)
+
+    if student is None:
+        return redirect('home')
+
+    form = ResumeUploadForm(
+        request.POST or None,
+        request.FILES or None,
+        student=student,
+    )
+
+    if request.method == 'POST' and form.is_valid():
+        resume = form.save(commit=False)
+        resume.student = student
+        resume.save()
+        messages.success(request, 'Resume uploaded successfully.')
+        return redirect('student_resume_list')
+
+    resumes = Resume.objects.filter(student=student).order_by('-uploaded_at')
+
+    return render(request, 'portal/student/resumes.html', {
+        'form': form,
+        'resumes': resumes,
+    })
+
+
+@role_required('student')
+def student_resume_download(request, resume_id):
+    student = _get_logged_in_student(request)
+
+    if student is None:
+        return redirect('home')
+
+    resume = get_object_or_404(
+        Resume,
+        pk=resume_id,
+        student=student,
+    )
+
+    if not resume.file:
+        messages.error(request, 'This resume has no attached file.')
+        return redirect('student_resume_list')
+
+    return FileResponse(
+        resume.file.open('rb'),
+        as_attachment=True,
+        filename=os.path.basename(resume.file.name),
+        content_type='application/pdf',
+    )
+
+
+@role_required('student')
+@require_POST
+def student_resume_delete(request, resume_id):
+    student = _get_logged_in_student(request)
+
+    if student is None:
+        return redirect('home')
+
+    resume = get_object_or_404(
+        Resume,
+        pk=resume_id,
+        student=student,
+    )
+
+    file_name = resume.file.name if resume.file else None
+    storage = resume.file.storage if resume.file else None
+
+    resume.delete()
+
+    if file_name and storage:
+        transaction.on_commit(lambda: storage.delete(file_name))
+
+    messages.success(request, 'Resume deleted.')
+    return redirect('student_resume_list')
