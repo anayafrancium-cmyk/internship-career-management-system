@@ -319,3 +319,18 @@ SELECT p.id AS placement_id,
   JOIN program pr ON pr.id = s.program_id
   JOIN internship i ON i.id = a.internship_id
   JOIN company c ON c.id = i.company_id;
+
+
+-- 7. Prevent reactivation or modification of terminal placements.
+CREATE OR REPLACE TRIGGER trg_placement_terminal_guard
+BEFORE UPDATE OF status ON placement
+FOR EACH ROW
+BEGIN
+    IF :OLD.status IN ('COMPLETED', 'TERMINATED')
+       AND :NEW.status <> :OLD.status THEN
+        RAISE_APPLICATION_ERROR(
+            -20008,
+            'Completed or terminated placements cannot change status.'
+        );
+    END IF;
+END;
