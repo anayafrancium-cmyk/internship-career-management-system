@@ -10,37 +10,56 @@ urlpatterns = [
     path('applied/', views.application_success, name='application_success'),
 
     # Department management
-    path('admin/departments/', views.department_list, name='department_list'),
-    path('admin/departments/add/', views.department_create, name='department_create'),
-    path('admin/departments/<int:department_id>/edit/', views.department_edit, name='department_edit'),
-    path('admin/departments/<int:department_id>/delete/', views.department_delete, name='department_delete'),
+    path('manage/departments/', views.department_list, name='department_list'),
+    path('manage/departments/add/', views.department_create, name='department_create'),
+    path('manage/departments/<int:department_id>/edit/', views.department_edit, name='department_edit'),
+    path('manage/departments/<int:department_id>/delete/', views.department_delete, name='department_delete'),
 
     # Program management
-    path('admin/programs/', views.program_list, name='program_list'),
-    path('admin/programs/add/', views.program_create, name='program_create'),
-    path('admin/programs/<int:program_id>/edit/', views.program_edit, name='program_edit'),
-    path('admin/programs/<int:program_id>/delete/', views.program_delete, name='program_delete'),
+    path('manage/programs/', views.program_list, name='program_list'),
+    path('manage/programs/add/', views.program_create, name='program_create'),
+    path('manage/programs/<int:program_id>/edit/', views.program_edit, name='program_edit'),
+    path('manage/programs/<int:program_id>/delete/', views.program_delete, name='program_delete'),
 
     # Company Management
-    path('admin/companies/', views.company_list, name='company_list'),
-    path('admin/companies/add/', views.company_create, name='company_create'),
-    path('admin/companies/<int:company_id>/edit/', views.company_edit, name='company_edit'),
-
+    path('manage/companies/', views.company_list, name='company_list'),
+    path('manage/companies/add/', views.company_create, name='company_create'),
+    path('manage/companies/<int:company_id>/edit/', views.company_edit, name='company_edit'),
+    path('manage/companies/<int:company_id>/delete/', views.company_delete, name='company_delete'),
+    path(
+        'manage/companies/<int:company_id>/contacts/',
+        views.company_contacts,
+        name='company_contacts'
+    ),
+    path(
+        'manage/companies/<int:company_id>/contacts/add/',
+        views.company_contact_create,
+        name='company_contact_create'
+    ),
+    path(
+        'manage/company-contacts/<int:contact_id>/edit/',
+        views.company_contact_edit,
+        name='company_contact_edit'
+    ),
+    path(
+        'manage/company-contacts/<int:contact_id>/delete/',
+        views.company_contact_delete,
+        name='company_contact_delete'
+    ),
 
     # Internship management
     path(
-        'admin/internships/',
+        'manage/internships/',
         views.internship_management_list,
         name='internship_management_list'
     ),
     path(
-        'admin/internships/add/',
+        'manage/internships/add/',
         views.internship_create,
         name='internship_create'
     ),
-
     path(
-        'admin/internships/<int:internship_id>/edit/',
+        'manage/internships/<int:internship_id>/edit/',
         views.internship_edit,
         name='internship_edit'
     ),

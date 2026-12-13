@@ -7,29 +7,43 @@ and returns an HTML page.
 import datetime
 from django.contrib import messages
 from django.contrib.admin.views.decorators import staff_member_required
+from django.contrib.auth.decorators import login_required
 from django.db import IntegrityError, transaction
 from django.db.models.deletion import ProtectedError
 from django.shortcuts import render, get_object_or_404, redirect
 from django.views.decorators.http import require_POST
 
+from django.core.exceptions import ValidationError
+from .services import submit_application
+
 from .models import (
-    Application, ApplicationStatus, ApplicationStatusHistory,
-    Company, Department, Internship, InternshipSkill, Program, Resume, Student,
+    Application,
+    Company,
+    CompanyContact,
+    Department,
+    Internship,
+    InternshipSkill,
+    Program,
+    Resume,
+    Student,
 )
+
 from .forms import (
     ApplicationForm,
-    DepartmentForm,
-    ProgramForm,
+    CompanyContactForm,
     CompanyForm,
+    DepartmentForm,
     InternshipForm,
+    ProgramForm,
 )
 
 
 def _open_internships():
-    """Internships that are marked Open AND whose deadline has not passed."""
+    """Return open internships whose application deadline has not passed."""
     return Internship.objects.filter(
-        status='Open', deadline__gte=datetime.date.today()) #The deadline must be greater than or equal to today's date.Here, __gte means greater than or equal to.
-
+        status='OPEN',
+        deadline__gte=datetime.date.today()
+    )
 
 def home(request):
     """Home page with a few summary numbers."""
@@ -56,72 +70,97 @@ def internship_detail(request, internship_id):
         Internship.objects.select_related('company')
                           .prefetch_related('internshipskill_set__skill'),
         pk=internship_id)
-    is_open = (internship.status == 'Open'
+    is_open = (internship.status == 'OPEN'
                and internship.deadline >= datetime.date.today())
     return render(request, 'portal/internship_detail.html',
                   {'internship': internship, 'is_open': is_open})
 
 
-def apply(request, internship_id):
-    """Handle the apply form. Shows the form (GET) or saves the application (POST)."""
-    internship = get_object_or_404(Internship.objects.select_related('company'),
-                                   pk=internship_id)
 
-    # closed / expired internships cannot receive applications
+@login_required
+def apply(request, internship_id):
+    """Allow a logged-in student to apply using their own student profile."""
+    internship = get_object_or_404(
+        Internship.objects.select_related('company'),
+        pk=internship_id
+    )
+
+    student = Student.objects.filter(user=request.user).first()
+
+    if student is None:
+        messages.error(
+            request,
+            'Your account is not linked to a student profile. '
+            'Please contact the administrator.'
+        )
+        return redirect('internship_detail', internship_id=internship.id)
+
     if not _open_internships().filter(pk=internship.pk).exists():
-        messages.error(request, 'This internship is closed and no longer accepts applications.')
+        messages.error(
+            request,
+            'This internship is closed and no longer accepts applications.'
+        )
         return redirect('internship_detail', internship_id=internship.id)
 
     if request.method == 'POST':
-        form = ApplicationForm(request.POST, request.FILES)
-        if form.is_valid():
-            student = form.cleaned_data['student']
+        form = ApplicationForm(
+            request.POST,
+            request.FILES,
+            active_student=student
+        )
 
-            # duplicate check: proposal says prevent duplicate applications
-            if Application.objects.filter(student=student, internship=internship).exists():
-                messages.error(request, 'You already applied for this internship.')
-                return redirect('internship_detail', internship_id=internship.id)
+        if form.is_valid():
+            uploaded_file = form.cleaned_data.get('resume_file')
+            selected_resume = form.cleaned_data.get('existing_resume')
 
             try:
-                # all-or-nothing: no orphan resume / application if something fails
                 with transaction.atomic():
-                    uploaded_file = form.cleaned_data.get('resume_file')
                     if uploaded_file:
                         resume = Resume.objects.create(
-                            student=student, title=uploaded_file.name, file=uploaded_file)
+                            student=student,
+                            title=uploaded_file.name,
+                            file=uploaded_file
+                        )
                     else:
-                        # fall back to the student's most recent saved resume (may be None)
-                        resume = (Resume.objects.filter(student=student)
-                                  .order_by('-uploaded_at').first())
+                        resume = selected_resume
 
-                    application = Application.objects.create(
+                    application = submit_application(
                         student=student,
                         internship=internship,
                         resume=resume,
-                        cover_letter=form.cleaned_data['cover_letter'],
+                        cover_letter=form.cleaned_data.get('cover_letter', '')
                     )
 
-                    # record the first status in the history table
-                    submitted_status, _ = ApplicationStatus.objects.get_or_create(
-                        name='Submitted')
-                    ApplicationStatusHistory.objects.create(
-                        application=application,
-                        status=submitted_status,
-                        note='Application submitted by student',
-                    )
+            except ValidationError as error:
+                messages.error(request, ' '.join(error.messages))
+                return render(
+                    request,
+                    'portal/apply.html',
+                    {'form': form, 'internship': internship}
+                )
+
             except IntegrityError:
-                # two simultaneous submissions hit the unique (student, internship) rule
-                messages.error(request, 'You already applied for this internship.')
-                return redirect('internship_detail', internship_id=internship.id)
+                messages.error(
+                    request,
+                    'You may already have applied for this internship, '
+                    'or the submitted data conflicts with an existing record.'
+                )
+                return redirect(
+                    'internship_detail',
+                    internship_id=internship.id
+                )
 
-            # Post/Redirect/Get: refreshing the success page must not re-submit
-            request.session['last_application_id'] = application.id
+            request.session['last_application_id'] = application.pk
             return redirect('application_success')
+
     else:
-        form = ApplicationForm()
+        form = ApplicationForm(active_student=student)
 
-    return render(request, 'portal/apply.html', {'form': form, 'internship': internship})
-
+    return render(
+        request,
+        'portal/apply.html',
+        {'form': form, 'internship': internship}
+    )
 
 def application_success(request):
     """Confirmation page shown after a successful application."""
@@ -133,19 +172,6 @@ def application_success(request):
         return redirect('internship_list')
     return render(request, 'portal/success.html', {'application': application})
 
-def internship_list(request):
-    internships = (
-        Internship.objects
-        .select_related('company')
-        .filter(status='Open', deadline__gte=datetime.date.today())
-        .order_by('deadline')
-    )
-
-    return render(
-        request,
-        'portal/internships.html',
-        {'internships': internships}
-    )
 
 # ==========================================================
 # ACADEMIC MANAGEMENT
@@ -348,6 +374,128 @@ def company_edit(request, company_id):
     })
 
 
+@staff_member_required
+@require_POST
+def company_delete(request, company_id):
+    company = get_object_or_404(Company, pk=company_id)
+
+    has_internships = company.internships.exists()
+    has_contacts = CompanyContact.objects.filter(company=company).exists()
+
+    if has_internships or has_contacts:
+        messages.error(
+            request,
+            'This company cannot be deleted because it has associated '
+            'internships or contacts.'
+        )
+        return redirect('company_list')
+
+    try:
+        company.delete()
+        messages.success(request, 'Company deleted successfully.')
+    except ProtectedError:
+        messages.error(
+            request,
+            'This company cannot be deleted because related records exist.'
+        )
+
+    return redirect('company_list')
+
+# ---------- COMPANY CONTACT MANAGEMENT ----------
+
+@staff_member_required
+def company_contacts(request, company_id):
+    company = get_object_or_404(Company, pk=company_id)
+
+    contacts = CompanyContact.objects.filter(
+        company=company
+    ).order_by('person_name')
+
+    return render(request, 'portal/admin/company_contacts.html', {
+        'company': company,
+        'contacts': contacts,
+    })
+
+
+@staff_member_required
+def company_contact_create(request, company_id):
+    company = get_object_or_404(Company, pk=company_id)
+
+    if request.method == 'POST':
+        form = CompanyContactForm(request.POST or None, company=company)
+
+        if form.is_valid():
+            contact = form.save(commit=False)
+            contact.company = company
+            contact.save()
+
+            messages.success(
+                request,
+                'Company contact added successfully.'
+            )
+            return redirect('company_contacts', company_id=company.pk)
+    else:
+        form = CompanyContactForm(company=company)
+
+    return render(request, 'portal/admin/company_contact_form.html', {
+        'form': form,
+        'company': company,
+        'title': 'Add Company Contact',
+    })
+
+
+@staff_member_required
+def company_contact_edit(request, contact_id):
+    contact = get_object_or_404(
+        CompanyContact.objects.select_related('company'),
+        pk=contact_id
+    )
+
+    if request.method == 'POST':
+        form = CompanyContactForm(request.POST, instance=contact)
+
+        if form.is_valid():
+            form.save()
+            messages.success(
+                request,
+                'Company contact updated successfully.'
+            )
+            return redirect(
+                'company_contacts',
+                company_id=contact.company_id
+            )
+    else:
+        form = CompanyContactForm(instance=contact)
+
+    return render(request, 'portal/admin/company_contact_form.html', {
+        'form': form,
+        'company': contact.company,
+        'title': 'Edit Company Contact',
+    })
+
+
+@staff_member_required
+@require_POST
+def company_contact_delete(request, contact_id):
+    contact = get_object_or_404(CompanyContact, pk=contact_id)
+    company_id = contact.company_id
+
+    try:
+        contact.delete()
+        messages.success(
+            request,
+            'Company contact deleted successfully.'
+        )
+    except ProtectedError:
+        messages.error(
+            request,
+            'This contact cannot be deleted because it is associated '
+            'with one or more internships.'
+        )
+
+    return redirect('company_contacts', company_id=company_id)
+
+
 
 # ---------- INTERNSHIP MANAGEMENT ----------
 
@@ -419,7 +567,7 @@ def internship_create(request):
 
     return render(
         request,
-        'portal/admin/internship_form.html',
+        'portal/internship_form.html',
         {
             'form': form,
             'page_title': 'Add Internship',
@@ -450,7 +598,7 @@ def internship_edit(request, internship_id):
 
     return render(
         request,
-        'portal/admin/internship_form.html',
+        'portal/internship_form.html',
         {
             'form': form,
             'page_title': 'Edit Internship',
