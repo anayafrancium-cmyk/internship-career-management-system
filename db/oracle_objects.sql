@@ -98,25 +98,37 @@ BEGIN
 END;
 /
 
+
 -- 4. APPLICATION -> APPLICATION_STATUS_HISTORY Audit Trigger
--- Skips insertion when g_app_handles_history is TRUE (Django ORM writes history with remarks).
+-- Avoid duplicate history when Django manages history itself.
 CREATE OR REPLACE TRIGGER trg_application_status_history
 AFTER INSERT OR UPDATE OF status_id ON application
 FOR EACH ROW
+DECLARE
+    v_note application_status_history.note%TYPE;
 BEGIN
     IF NOT icms_pkg.g_app_handles_history THEN
-        IF INSERTING OR (:NEW.status_id <> :OLD.status_id) THEN
-            INSERT INTO application_status_history (application_id, status_id, changed_at, note)
-            VALUES (
-                :NEW.id,
-                :NEW.status_id,
-                SYSTIMESTAMP,
-                CASE WHEN INSERTING THEN 'Application submitted' ELSE 'Status updated in database' END
-            );
+
+        IF INSERTING THEN
+            v_note := 'Application submitted';
+
+        ELSIF :NEW.status_id <> :OLD.status_id THEN
+            v_note := 'Status updated in database';
+
+        ELSE
+            RETURN;
         END IF;
+
+        INSERT INTO application_status_history
+            (application_id, status_id, changed_at, note)
+        VALUES
+            (:NEW.id, :NEW.status_id, SYSTIMESTAMP, v_note);
+
     END IF;
 END;
 /
+
+
 
 -- 5. OFFER Insert Validation Trigger
 CREATE OR REPLACE TRIGGER trg_offer_before_ins
