@@ -38,10 +38,14 @@
                     </td>
                     <td>{{ internship.deadline }}</td>
                     <td>
-                        {% if internship.status == 'Open' %}
-                            <span class="badge bg-success">Open</span>
+                        {% if internship.status == 'OPEN' %}
+                            <span class="badge text-bg-success">Open</span>
+                        {% elif internship.status == 'FILLED' %}
+                            <span class="badge text-bg-primary">Filled</span>
+                        {% elif internship.status == 'CLOSED' %}
+                            <span class="badge text-bg-secondary">Closed</span>
                         {% else %}
-                            <span class="badge bg-secondary">Closed</span>
+                            <span class="badge text-bg-light">{{ internship.get_status_display }}</span>
                         {% endif %}
                     </td>
                     <td>

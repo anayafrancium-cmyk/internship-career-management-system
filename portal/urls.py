@@ -54,6 +54,94 @@ urlpatterns = [
     path('manage/internships/add/', views.internship_create, name='internship_create'),
     path('manage/internships/<int:internship_id>/edit/', views.internship_edit, name='internship_edit'),
 
+
+    # Department representative portal
+    path('department/', views.department_dashboard, name='department_dashboard'),
+    path(
+        'department/programs/',
+        views.department_program_list,
+        name='department_program_list',
+    ),
+    path(
+        'department/programs/add/',
+        views.department_program_create,
+        name='department_program_create',
+    ),
+    path(
+        'department/programs/<int:program_id>/edit/',
+        views.department_program_edit,
+        name='department_program_edit',
+    ),
+    path(
+        'department/programs/<int:program_id>/delete/',
+        views.department_program_delete,
+        name='department_program_delete',
+    ),
+    path(
+        'department/students/',
+        views.department_student_list,
+        name='department_student_list',
+    ),
+    path(
+        'department/students/add/',
+        views.department_student_create,
+        name='department_student_create',
+    ),
+    path(
+        'department/students/<int:student_id>/edit/',
+        views.department_student_edit,
+        name='department_student_edit',
+    ),
+    path(
+        'department/students/<int:student_id>/delete/',
+        views.department_student_delete,
+        name='department_student_delete',
+    ),
+
+
+        # Company portal
+    path('company/', views.company_dashboard, name='company_dashboard'),
+    path(
+        'company/internships/',
+        views.company_internship_list,
+        name='company_internship_list',
+    ),
+    path(
+        'company/internships/add/',
+        views.company_internship_create,
+        name='company_internship_create',
+    ),
+    path(
+        'company/internships/<int:internship_id>/edit/',
+        views.company_internship_edit,
+        name='company_internship_edit',
+    ),
+    path(
+        'company/internships/<int:internship_id>/applicants/',
+        views.company_applicants,
+        name='company_applicants',
+    ),
+    path(
+        'company/contacts/',
+        views.company_contact_list,
+        name='company_contact_list',
+    ),
+    path(
+        'company/contacts/add/',
+        views.company_portal_contact_create,
+        name='company_portal_contact_create',
+    ),
+    path(
+        'company/contacts/<int:contact_id>/edit/',
+        views.company_portal_contact_edit,
+        name='company_portal_contact_edit',
+    ),
+    path( 
+        'company/contacts/<int:contact_id>/delete/',
+        views.company_portal_contact_delete,
+        name='company_portal_contact_delete',
+    ),
+    
     # Student portal
     path('dashboard/', views.student_dashboard, name='student_dashboard'),
     path('offers/<int:offer_id>/respond/', views.student_offer_response, name='student_offer_response'),

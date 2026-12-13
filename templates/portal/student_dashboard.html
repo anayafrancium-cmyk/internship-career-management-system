@@ -1,94 +1,183 @@
-
 {% extends "portal/base.html" %}
 
+{% block title %}My Dashboard | ICMS{% endblock %}
+
 {% block content %}
-<div class="container py-4">
-    <h2>Student Dashboard</h2>
-    <p>Welcome, {{ student.full_name|default:student.name }}</p>
+<div class="mb-4">
+    <span class="section-eyebrow">Student workspace</span>
+    <h1 class="mt-2 mb-1">Welcome, {{ student.full_name|default:student.name }}</h1>
+    <p class="mb-0">Track your applications, interviews and career opportunities.</p>
+</div>
 
-    <hr>
-
-    <h4>My Applications</h4>
-    {% for app in applications %}
-        <div class="card mb-2">
-            <div class="card-body">
-                <strong>{{ app.internship.title }}</strong>
-                <p>{{ app.internship.company.name }}</p>
-                <span class="badge bg-primary">
-                    {{ app.status.name }}
-                </span>
-                <small class="text-muted">
-                    Applied: {{ app.applied_at }}
-                </small>
-            </div>
+<div class="row g-3 mb-4">
+    <div class="col-6 col-lg-3">
+        <div class="card stat-card">
+            <div class="stat-label">Applications</div>
+            <div class="stat-value">{{ applications|length }}</div>
         </div>
-    {% empty %}
-        <p>You have not submitted any applications yet.</p>
-    {% endfor %}
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="card stat-card">
+            <div class="stat-label">Offers received</div>
+            <div class="stat-value">{{ offers|length }}</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="card stat-card">
+            <div class="stat-label">Interviews</div>
+            <div class="stat-value">{{ interviews|length }}</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="card stat-card">
+            <div class="stat-label">Placements</div>
+            <div class="stat-value">{{ placements|length }}</div>
+        </div>
+    </div>
+</div>
 
-    <hr>
+<div class="content-panel mb-4">
+    <div class="content-panel-header d-flex justify-content-between align-items-center">
+        <div>
+            <h4 class="mb-1">My applications</h4>
+            <p class="text-muted mb-0">Monitor the progress of your applications.</p>
+        </div>
+        <a href="{% url 'internship_list' %}" class="btn btn-primary btn-sm">
+            Explore internships
+        </a>
+    </div>
 
-    <h4>My Offers</h4>
-    {% for offer in offers %}
-        <div class="card mb-2">
-            <div class="card-body">
-                <strong>{{ offer.application.internship.title }}</strong>
-                <p>Stipend: {{ offer.stipend }}</p>
-                <p>Expiry: {{ offer.offer_expiry_date }}</p>
-                <p>Status: {{ offer.status }}</p>
+    {% if applications %}
+    <div class="table-responsive">
+        <table class="table mb-0">
+            <thead>
+                <tr>
+                    <th>Position</th>
+                    <th>Company</th>
+                    <th>Status</th>
+                    <th>Applied</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for app in applications %}
+                <tr>
+                    <td class="fw-semibold">{{ app.internship.title }}</td>
+                    <td>{{ app.internship.company.name }}</td>
+                    <td><span class="badge text-bg-primary">{{ app.status.name }}</span></td>
+                    <td>{{ app.applied_at|date:"M d, Y" }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="empty-state">
+        <h5>No applications yet</h5>
+        <p>Explore available internships and submit your first application.</p>
+        <a href="{% url 'internship_list' %}" class="btn btn-primary mt-3">
+            Browse internships
+        </a>
+    </div>
+    {% endif %}
+</div>
 
-                {% if offer.status == "PENDING" %}
+<div class="row g-4">
+    <div class="col-lg-6">
+        <div class="content-panel h-100">
+            <div class="content-panel-header">
+                <h4 class="mb-1">Offers</h4>
+                <p class="text-muted mb-0">Review and respond to employer offers.</p>
+            </div>
+
+            <div class="content-panel-body">
+                {% for offer in offers %}
+                <div class="border-bottom pb-3 mb-3">
+                    <h6>{{ offer.application.internship.title }}</h6>
+                    <p class="small mb-1">
+                        Stipend: {{ offer.stipend|default:"Not specified" }}
+                    </p>
+                    <p class="small text-muted mb-2">
+                        Expires: {{ offer.offer_expiry_date|date:"M d, Y"|default:"Not specified" }}
+                    </p>
+                    <span class="badge text-bg-secondary">{{ offer.status }}</span>
+
+                    {% if offer.status == "PENDING" %}
                     <form method="post"
-                          action="{% url 'student_offer_response' offer.id %}">
+                          action="{% url 'student_offer_response' offer.id %}"
+                          class="d-flex gap-2 mt-3">
                         {% csrf_token %}
-                        <button class="btn btn-success"
-                                name="decision"
-                                value="ACCEPTED">
-                            Accept
+                        <button class="btn btn-primary btn-sm"
+                                name="decision" value="ACCEPTED">
+                            Accept offer
                         </button>
-                        <button class="btn btn-danger"
-                                name="decision"
-                                value="DECLINED">
+                        <button class="btn btn-outline-secondary btn-sm"
+                                name="decision" value="DECLINED">
                             Decline
                         </button>
                     </form>
-                {% endif %}
+                    {% endif %}
+                </div>
+                {% empty %}
+                <div class="empty-state">
+                    <p>No offers received yet.</p>
+                </div>
+                {% endfor %}
             </div>
         </div>
-    {% empty %}
-        <p>No offers received.</p>
-    {% endfor %}
+    </div>
 
-    <hr>
+    <div class="col-lg-6">
+        <div class="content-panel h-100">
+            <div class="content-panel-header">
+                <h4 class="mb-1">Interviews</h4>
+                <p class="text-muted mb-0">Keep track of upcoming interview rounds.</p>
+            </div>
 
-    <h4>My Interviews</h4>
-    {% for interview in interviews %}
-        <div class="card mb-2">
-            <div class="card-body">
-                {{ interview.application.internship.title }}
-                <p>Date: {{ interview.interview_date }}</p>
-                <p>Mode: {{ interview.mode }}</p>
-                <p>Result: {{ interview.result }}</p>
+            <div class="content-panel-body">
+                {% for interview in interviews %}
+                <div class="border-bottom pb-3 mb-3">
+                    <h6>{{ interview.application.internship.title }}</h6>
+                    <p class="small mb-1">
+                        {{ interview.interview_date|date:"M d, Y · H:i" }}
+                    </p>
+                    <p class="small text-muted mb-2">
+                        {{ interview.mode }} &middot; {{ interview.result }}
+                    </p>
+                </div>
+                {% empty %}
+                <div class="empty-state">
+                    <p>No interviews scheduled yet.</p>
+                </div>
+                {% endfor %}
             </div>
         </div>
-    {% empty %}
-        <p>No interviews scheduled.</p>
-    {% endfor %}
+    </div>
+</div>
 
-    <hr>
+<div class="content-panel mt-4">
+    <div class="content-panel-header">
+        <h4 class="mb-1">My placements</h4>
+        <p class="text-muted mb-0">Your confirmed internship placements.</p>
+    </div>
 
-    <h4>My Placements</h4>
-    {% for placement in placements %}
-        <div class="card mb-2">
-            <div class="card-body">
-                {{ placement.offer.application.internship.title }}
-                <p>Start: {{ placement.start_date|default:"Not set" }}</p>
-                <p>End: {{ placement.end_date|default:"Not set" }}</p>
-                <p>Status: {{ placement.status }}</p>
+    <div class="content-panel-body">
+        {% for placement in placements %}
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 border-bottom pb-3 mb-3">
+            <div>
+                <h6 class="mb-1">{{ placement.offer.application.internship.title }}</h6>
+                <p class="small text-muted mb-0">
+                    {{ placement.start_date|default:"Start date not set" }}
+                    &ndash;
+                    {{ placement.end_date|default:"End date not set" }}
+                </p>
             </div>
+            <span class="badge text-bg-primary">{{ placement.status }}</span>
         </div>
-    {% empty %}
-        <p>No placements recorded.</p>
-    {% endfor %}
+        {% empty %}
+        <div class="empty-state">
+            <p>No placements recorded yet.</p>
+        </div>
+        {% endfor %}
+    </div>
 </div>
 {% endblock %}

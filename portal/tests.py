@@ -238,10 +238,7 @@ class ApplyTests(TestCase):
 
         response = self.client.get(self.url)
 
-        self.assertRedirects(
-            response,
-            reverse('internship_detail', args=[self.internship.pk]),
-        )
+        self.assertEqual(response.status_code, 403)
 
         self.assertEqual(Application.objects.count(), 0)
 
@@ -856,7 +853,7 @@ class AuthenticationAndStudentSecurityTests(TestCase):
 
         response = self.client.get(reverse('student_dashboard'))
 
-        self.assertRedirects(response, reverse('home'))
+        self.assertEqual(response.status_code, 403)
 
 
 # TEST CASE
@@ -956,3 +953,474 @@ class UserRoleResolutionTests(TestCase):
         )
 
         self.assertEqual(get_user_role(user), 'conflicted')
+
+
+# ==========================================================
+# COMPANY PORTAL SECURITY TESTS
+# ==========================================================
+
+class CompanyPortalTests(TestCase):
+
+    def setUp(self):
+        self.company_user = User.objects.create_user(
+            username='company_user',
+            password='password123',
+        )
+
+        self.company = make_company('Company A')
+        self.company.user = self.company_user
+        self.company.save(update_fields=['user'])
+
+        self.own_contact = make_contact(self.company)
+        self.own_internship = make_internship(
+            company=self.company,
+            title='Company A Internship',
+        )
+
+        self.other_company = make_company('Company B')
+        self.other_contact = make_contact(self.other_company)
+        self.other_internship = make_internship(
+            company=self.other_company,
+            title='Company B Internship',
+        )
+
+        self.client.force_login(self.company_user)
+
+    def test_company_can_access_own_portal_pages(self):
+        urls = [
+            reverse('company_dashboard'),
+            reverse('company_internship_list'),
+            reverse('company_internship_create'),
+            reverse('company_internship_edit', args=[self.own_internship.pk]),
+            reverse('company_contact_list'),
+            reverse('company_portal_contact_create'),
+            reverse(
+                'company_portal_contact_edit',
+                args=[self.own_contact.pk],
+            ),
+            reverse(
+                'company_applicants',
+                args=[self.own_internship.pk],
+            ),
+        ]
+
+        for url in urls:
+            with self.subTest(url=url):
+                response = self.client.get(url)
+                self.assertEqual(response.status_code, 200)
+
+    def test_company_cannot_access_another_company_internship(self):
+        urls = [
+            reverse(
+                'company_internship_edit',
+                args=[self.other_internship.pk],
+            ),
+            reverse(
+                'company_applicants',
+                args=[self.other_internship.pk],
+            ),
+        ]
+
+        for url in urls:
+            with self.subTest(url=url):
+                response = self.client.get(url)
+                self.assertEqual(response.status_code, 404)
+
+    def test_company_cannot_access_another_company_contact(self):
+        response = self.client.get(
+            reverse(
+                'company_portal_contact_edit',
+                args=[self.other_contact.pk],
+            )
+        )
+
+        self.assertEqual(response.status_code, 404)
+
+    def test_company_cannot_delete_another_company_contact(self):
+        response = self.client.post(
+            reverse(
+                'company_portal_contact_delete',
+                args=[self.other_contact.pk],
+            )
+        )
+
+        self.assertEqual(response.status_code, 404)
+
+        self.assertTrue(
+            CompanyContact.objects.filter(
+                pk=self.other_contact.pk
+            ).exists()
+        )
+
+    def test_unassigned_user_cannot_access_company_portal(self):
+        self.client.logout()
+
+        unassigned_user = User.objects.create_user(
+            username='unassigned_company_test',
+            password='password123',
+        )
+
+        self.client.force_login(unassigned_user)
+
+        response = self.client.get(reverse('company_dashboard'))
+
+        self.assertEqual(response.status_code, 403)
+
+    def test_staff_user_cannot_access_company_portal(self):
+        self.client.logout()
+
+        staff_user = User.objects.create_user(
+            username='staff_company_portal_test',
+            password='password123',
+            is_staff=True,
+        )
+
+        self.client.force_login(staff_user)
+
+        response = self.client.get(reverse('company_dashboard'))
+
+        self.assertEqual(response.status_code, 403)
+
+    def test_anonymous_user_is_redirected_from_company_portal(self):
+        self.client.logout()
+
+        response = self.client.get(reverse('company_dashboard'))
+
+        self.assertEqual(response.status_code, 302)
+        self.assertIn('/login/', response.url)
+
+    def test_company_cannot_create_internship_with_foreign_contact(self):
+        data = {
+            'contact': self.other_contact.pk,
+            'title': 'Unauthorized Internship',
+            'description': 'Attempt to use another company contact.',
+            'internship_type': 'FULL_TIME',
+            'work_mode': 'ONSITE',
+            'location': 'Lahore',
+            'stipend': '1000',
+            'duration_months': 3,
+            'available_positions': 2,
+            'minimum_cgpa': '2.00',
+            'deadline': (TODAY + datetime.timedelta(days=20)).isoformat(),
+            'start_date': (TODAY + datetime.timedelta(days=30)).isoformat(),
+            'status': 'OPEN',
+        }
+
+        response = self.client.post(
+            reverse('company_internship_create'),
+            data,
+        )
+
+        self.assertEqual(response.status_code, 200)
+
+        self.assertFalse(
+            Internship.objects.filter(
+                title='Unauthorized Internship',
+                company=self.company,
+            ).exists()
+        )
+
+
+
+    
+# ==========================================================
+# DEPARTMENT PORTAL SECURITY AND WORKFLOW TESTS
+# ==========================================================
+
+class DepartmentPortalTests(TestCase):
+
+    def setUp(self):
+        # Department representative
+        self.department_user = User.objects.create_user(
+            username='cs_department',
+            password='password123',
+        )
+
+        self.department = Department.objects.create(
+            user=self.department_user,
+            department_name='Computer Science',
+            department_code='CS',
+        )
+
+        # Another department, used to test isolation
+        self.other_department_user = User.objects.create_user(
+            username='se_department',
+            password='password123',
+        )
+
+        self.other_department = Department.objects.create(
+            user=self.other_department_user,
+            department_name='Software Engineering',
+            department_code='SE',
+        )
+
+        self.program = Program.objects.create(
+            department=self.department,
+            program_name='BS Computer Science',
+            program_code='BSCS',
+            degree_level='BACHELORS',
+            duration_years=Decimal('4.0'),
+        )
+
+        self.other_program = Program.objects.create(
+            department=self.other_department,
+            program_name='BS Software Engineering',
+            program_code='BSSE',
+            degree_level='BACHELORS',
+            duration_years=Decimal('4.0'),
+        )
+
+        self.student_user = User.objects.create_user(
+            username='cs_student',
+            password='password123',
+        )
+
+        self.student = Student.objects.create(
+            user=self.student_user,
+            name='Ali Khan',
+            first_name='Ali',
+            last_name='Khan',
+            roll_no='CS2026001',
+            email='ali.cs@example.com',
+            program=self.program,
+            current_semester=3,
+            cgpa=Decimal('3.50'),
+            enrollment_year=2025,
+            graduation_year=2029,
+        )
+
+        self.other_student = Student.objects.create(
+            name='Sara Ahmed',
+            first_name='Sara',
+            last_name='Ahmed',
+            roll_no='SE2026001',
+            email='sara.se@example.com',
+            program=self.other_program,
+            current_semester=2,
+            cgpa=Decimal('3.70'),
+            enrollment_year=2025,
+            graduation_year=2029,
+        )
+
+        self.client.force_login(self.department_user)
+
+    def test_department_dashboard_shows_own_department(self):
+        response = self.client.get(
+            reverse('department_dashboard')
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.context['department'],
+            self.department,
+        )
+        self.assertEqual(response.context['program_count'], 1)
+        self.assertEqual(response.context['student_count'], 1)
+        self.assertEqual(response.context['application_count'], 0)
+        self.assertEqual(response.context['placement_count'], 0)
+
+    def test_program_list_only_shows_own_programs(self):
+        response = self.client.get(
+            reverse('department_program_list')
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'BSCS')
+        self.assertNotContains(response, 'BSSE')
+
+    def test_student_list_only_shows_own_students(self):
+        response = self.client.get(
+            reverse('department_student_list')
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'CS2026001')
+        self.assertNotContains(response, 'SE2026001')
+
+    def test_department_cannot_edit_another_departments_program(self):
+        response = self.client.get(
+            reverse(
+                'department_program_edit',
+                args=[self.other_program.pk],
+            )
+        )
+
+        self.assertEqual(response.status_code, 404)
+
+    def test_department_cannot_delete_another_departments_program(self):
+        response = self.client.post(
+            reverse(
+                'department_program_delete',
+                args=[self.other_program.pk],
+            )
+        )
+
+        self.assertEqual(response.status_code, 404)
+        self.assertTrue(
+            Program.objects.filter(pk=self.other_program.pk).exists()
+        )
+
+    def test_department_cannot_edit_another_departments_student(self):
+        response = self.client.get(
+            reverse(
+                'department_student_edit',
+                args=[self.other_student.pk],
+            )
+        )
+
+        self.assertEqual(response.status_code, 404)
+
+    def test_department_cannot_delete_another_departments_student(self):
+        response = self.client.post(
+            reverse(
+                'department_student_delete',
+                args=[self.other_student.pk],
+            )
+        )
+
+        self.assertEqual(response.status_code, 404)
+        self.assertTrue(
+            Student.objects.filter(pk=self.other_student.pk).exists()
+        )
+
+    def test_program_creation_rejects_forged_department_id(self):
+        response = self.client.post(
+            reverse('department_program_create'),
+            {
+                'department': self.other_department.pk,
+                'program_name': 'Forged Program',
+                'program_code': 'FORGED',
+                'degree_level': 'BACHELORS',
+                'duration_years': '4.0',
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(
+            Program.objects.filter(program_code='FORGED').exists()
+        )
+
+    def test_student_creation_rejects_foreign_program_id(self):
+        response = self.client.post(
+            reverse('department_student_create'),
+            {
+                'roll_no': 'FORGED001',
+                'first_name': 'Forged',
+                'last_name': 'Student',
+                'email': 'forged@example.com',
+                'phone': '03001234567',
+                'program': self.other_program.pk,
+                'current_semester': 1,
+                'cgpa': '3.00',
+                'enrollment_year': 2026,
+                'graduation_year': 2030,
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(
+            Student.objects.filter(roll_no='FORGED001').exists()
+        )
+
+    def test_student_edit_preserves_existing_login_account(self):
+        original_user_id = self.student.user_id
+
+        response = self.client.post(
+            reverse(
+                'department_student_edit',
+                args=[self.student.pk],
+            ),
+            {
+                'roll_no': self.student.roll_no,
+                'first_name': 'Ali Updated',
+                'last_name': 'Khan',
+                'email': self.student.email,
+                'phone': '03001234567',
+                'program': self.program.pk,
+                'current_semester': 4,
+                'cgpa': '3.60',
+                'enrollment_year': 2025,
+                'graduation_year': 2029,
+            },
+        )
+
+        self.assertRedirects(
+            response,
+            reverse('department_student_list'),
+        )
+
+        self.student.refresh_from_db()
+
+        self.assertEqual(self.student.user_id, original_user_id)
+        self.assertEqual(self.student.first_name, 'Ali Updated')
+
+    def test_student_form_does_not_expose_user_field(self):
+        response = self.client.get(
+            reverse(
+                'department_student_edit',
+                args=[self.student.pk],
+            )
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn('user', response.context['form'].fields)
+
+    def test_program_delete_requires_post(self):
+        response = self.client.get(
+            reverse(
+                'department_program_delete',
+                args=[self.program.pk],
+            )
+        )
+
+        self.assertEqual(response.status_code, 405)
+        self.assertTrue(
+            Program.objects.filter(pk=self.program.pk).exists()
+        )
+
+    def test_student_delete_requires_post(self):
+        response = self.client.get(
+            reverse(
+                'department_student_delete',
+                args=[self.student.pk],
+            )
+        )
+
+        self.assertEqual(response.status_code, 405)
+        self.assertTrue(
+            Student.objects.filter(pk=self.student.pk).exists()
+        )
+
+    def test_student_role_cannot_access_department_portal(self):
+        self.client.force_login(self.student_user)
+
+        response = self.client.get(
+            reverse('department_dashboard')
+        )
+
+        self.assertEqual(response.status_code, 403)
+
+    def test_anonymous_user_is_redirected_from_department_portal(self):
+        self.client.logout()
+
+        response = self.client.get(
+            reverse('department_dashboard')
+        )
+
+        self.assertEqual(response.status_code, 302)
+
+    def test_internship_discovery_remains_platform_wide(self):
+        first_internship = make_internship(
+            title='Computer Science Opportunity'
+        )
+        second_internship = make_internship(
+            title='Software Engineering Opportunity'
+        )
+
+        response = self.client.get(
+            reverse('internship_list')
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, first_internship.title)
+        self.assertContains(response, second_internship.title)

@@ -1,0 +1,33 @@
+﻿{% extends 'portal/base.html' %}
+{% block title %}{{ title }} | ICMS{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="section-eyebrow">Student records</div>
+        <h1>{{ title }}</h1>
+        <p class="text-muted">{{ department.department_name }}</p>
+        <div class="card">
+            <div class="card-body">
+                <form method="post">
+                    {% csrf_token %}
+                    {{ form.non_field_errors }}
+                    {% for field in form %}
+                        <div class="mb-3">
+                            <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                            {{ field }}
+                            {% for error in field.errors %}
+                                <div class="text-danger small">{{ error }}</div>
+                            {% endfor %}
+                        </div>
+                    {% endfor %}
+                    <button class="btn btn-primary" type="submit">Save student</button>
+                    <a class="btn btn-outline-secondary" href="{% url 'department_student_list' %}">Cancel</a>
+                </form>
+                <p class="text-muted small mt-3 mb-0">
+                    Login-account linking is managed separately and cannot be changed from this form.
+                </p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

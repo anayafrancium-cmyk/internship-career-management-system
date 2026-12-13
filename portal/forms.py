@@ -179,6 +179,7 @@ class DepartmentForm(forms.ModelForm):
         }
 
 
+
 class ProgramForm(forms.ModelForm):
     department = forms.ModelChoiceField(
         queryset=Department.objects.all().order_by('department_code'),
@@ -206,7 +207,12 @@ class ProgramForm(forms.ModelForm):
         }
 
     def __init__(self, *args, **kwargs):
+        department_queryset = kwargs.pop('department_queryset', None)
         super().__init__(*args, **kwargs)
+
+        if department_queryset is not None:
+            self.fields['department'].queryset = department_queryset
+
         self.fields['department'].label_from_instance = (
             lambda obj: f'{obj.department_code} - {obj.department_name}'
         )
@@ -253,9 +259,14 @@ class StudentForm(forms.ModelForm):
         }
 
     def __init__(self, *args, **kwargs):
+        program_queryset = kwargs.pop('program_queryset', None)
         super().__init__(*args, **kwargs)
+
+        if program_queryset is None:
+            program_queryset = Program.objects.all()
+
         self.fields['program'].queryset = (
-            Program.objects.select_related('department').order_by('program_name')
+            program_queryset.select_related('department').order_by('program_name')
         )
 
 
@@ -574,7 +585,46 @@ class InternshipForm(forms.ModelForm):
 
         return cleaned
 
+class CompanyInternshipForm(InternshipForm):
+    """
+    Internship form for company accounts.
 
+    The company is assigned by the view from the authenticated user's
+    company profile. It is never accepted from submitted form data.
+    """
+
+    def __init__(self, *args, company, **kwargs):
+        self.company = company
+        super().__init__(*args, **kwargs)
+
+        # Company ownership is assigned server-side.
+        self.fields.pop('company')
+
+        # A company can only select its own contacts.
+        self.fields['contact'].queryset = (
+            CompanyContact.objects
+            .filter(company=company)
+            .order_by('person_name')
+        )
+        self.fields['contact'].empty_label = 'Select your company contact'
+
+        # FILLED is determined by placement capacity, not manually selected.
+        self.fields['status'].choices = [
+            choice for choice in self.fields['status'].choices
+            if choice[0] != 'FILLED'
+        ]
+
+    def clean(self):
+        cleaned = super().clean()
+
+        contact = cleaned.get('contact')
+        if contact and contact.company_id != self.company.pk:
+            self.add_error(
+                'contact',
+                'You can only select a contact belonging to your company.'
+            )
+
+        return cleaned
 
 
 # ---------- RECRUITMENT & PLACEMENT FORMS ----------

@@ -1,0 +1,51 @@
+{% extends "portal/base.html" %}
+
+{% block title %}Applicants | ICMS{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <div class="mb-4">
+        <h2>Applicants</h2>
+        <h5 class="text-muted">{{ internship.title }}</h5>
+        <p class="text-muted">{{ company.name }}</p>
+    </div>
+
+    <div class="card">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Student</th>
+                        <th>Roll Number</th>
+                        <th>Application Status</th>
+                        <th>Applied On</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for application in applications %}
+                        <tr>
+                            <td>
+                                {{ application.student.full_name|default:application.student.name }}
+                            </td>
+                            <td>{{ application.student.roll_no }}</td>
+                            <td>{{ application.status.name }}</td>
+                            <td>{{ application.applied_at|date:"d M Y, H:i" }}</td>
+                        </tr>
+                    {% empty %}
+                        <tr>
+                            <td colspan="4" class="text-center text-muted py-4">
+                                No applications have been received for this internship.
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <a href="{% url 'company_internship_list' %}"
+       class="btn btn-outline-secondary mt-3">
+        Back to Internships
+    </a>
+</div>
+{% endblock %}

@@ -6,7 +6,7 @@ and returns an HTML page.
 
 import datetime
 from django.contrib import messages
-from .permissions import system_admin_required
+from .permissions import  role_required, system_admin_required
 from django.contrib.auth.decorators import login_required
 from django.db import IntegrityError, transaction
 from django.db.models.deletion import ProtectedError
@@ -36,9 +36,11 @@ from .forms import (
     ApplicationForm,
     CompanyContactForm,
     CompanyForm,
+    CompanyInternshipForm,
     DepartmentForm,
     InternshipForm,
     ProgramForm,
+    StudentForm,
 )
 
 
@@ -81,7 +83,7 @@ def internship_detail(request, internship_id):
 
 
 
-@login_required
+@role_required('student')
 def apply(request, internship_id):
     """Allow a logged-in student to apply using their own student profile."""
     internship = get_object_or_404(
@@ -342,6 +344,277 @@ def program_delete(request, program_id):
     return redirect('program_list')
 
 
+
+# ---------- DEPARTMENT PORTAL ----------
+
+def _get_department_for_user(user):
+    """Return only the department explicitly linked to this account."""
+    return Department.objects.filter(user=user).first()
+
+
+@role_required('department')
+def department_dashboard(request):
+    department = _get_department_for_user(request.user)
+
+    if department is None:
+        messages.error(request, 'No department profile is linked to your account.')
+        return redirect('home')
+
+    programs = Program.objects.filter(department=department)
+    students = Student.objects.filter(program__department=department)
+    applications = Application.objects.filter(
+        student__program__department=department
+    )
+    placements = Placement.objects.filter(
+        offer__application__student__program__department=department
+    )
+
+    context = {
+        'department': department,
+        'program_count': programs.count(),
+        'student_count': students.count(),
+        'application_count': applications.count(),
+        'placement_count': placements.count(),
+        'internship_count': applications.values('internship_id').distinct().count(),
+        'recent_students': (
+            students.select_related('program')
+            .order_by('-id')[:5]
+        ),
+        'recent_programs': programs.order_by('program_name')[:5],
+    }
+
+    return render(request, 'portal/department/dashboard.html', context)
+
+
+@role_required('department')
+def department_program_list(request):
+    department = _get_department_for_user(request.user)
+    if department is None:
+        messages.error(request, 'No department profile is linked to your account.')
+        return redirect('home')
+
+    programs = (
+        Program.objects.filter(department=department)
+        .order_by('program_name')
+    )
+
+    return render(request, 'portal/department/programs.html', {
+        'department': department,
+        'programs': programs,
+    })
+
+
+@role_required('department')
+def department_program_create(request):
+    department = _get_department_for_user(request.user)
+    if department is None:
+        messages.error(request, 'No department profile is linked to your account.')
+        return redirect('home')
+
+    allowed_departments = Department.objects.filter(pk=department.pk)
+
+    if request.method == 'POST':
+        form = ProgramForm(
+            request.POST,
+            department_queryset=allowed_departments,
+        )
+        if form.is_valid():
+            program = form.save(commit=False)
+            program.department = department
+            program.save()
+            messages.success(request, 'Program created successfully.')
+            return redirect('department_program_list')
+    else:
+        form = ProgramForm(
+            initial={'department': department.pk},
+            department_queryset=allowed_departments,
+        )
+
+    return render(request, 'portal/department/program_form.html', {
+        'department': department,
+        'form': form,
+        'title': 'Add Program',
+    })
+
+
+@role_required('department')
+def department_program_edit(request, program_id):
+    department = _get_department_for_user(request.user)
+    if department is None:
+        messages.error(request, 'No department profile is linked to your account.')
+        return redirect('home')
+
+    program = get_object_or_404(
+        Program,
+        pk=program_id,
+        department=department,
+    )
+    allowed_departments = Department.objects.filter(pk=department.pk)
+
+    if request.method == 'POST':
+        form = ProgramForm(
+            request.POST,
+            instance=program,
+            department_queryset=allowed_departments,
+        )
+        if form.is_valid():
+            updated_program = form.save(commit=False)
+            updated_program.department = department
+            updated_program.save()
+            messages.success(request, 'Program updated successfully.')
+            return redirect('department_program_list')
+    else:
+        form = ProgramForm(
+            instance=program,
+            department_queryset=allowed_departments,
+        )
+
+    return render(request, 'portal/department/program_form.html', {
+        'department': department,
+        'form': form,
+        'title': 'Edit Program',
+    })
+
+
+@role_required('department')
+@require_POST
+def department_program_delete(request, program_id):
+    department = _get_department_for_user(request.user)
+    if department is None:
+        messages.error(request, 'No department profile is linked to your account.')
+        return redirect('home')
+
+    program = get_object_or_404(
+        Program,
+        pk=program_id,
+        department=department,
+    )
+
+    try:
+        program.delete()
+        messages.success(request, 'Program deleted successfully.')
+    except ProtectedError:
+        messages.error(
+            request,
+            'This program cannot be deleted because students are associated with it.',
+        )
+
+    return redirect('department_program_list')
+
+
+@role_required('department')
+def department_student_list(request):
+    department = _get_department_for_user(request.user)
+    if department is None:
+        messages.error(request, 'No department profile is linked to your account.')
+        return redirect('home')
+
+    students = (
+        Student.objects.filter(program__department=department)
+        .select_related('program')
+        .order_by('roll_no')
+    )
+
+    return render(request, 'portal/department/students.html', {
+        'department': department,
+        'students': students,
+    })
+
+
+@role_required('department')
+def department_student_create(request):
+    department = _get_department_for_user(request.user)
+    if department is None:
+        messages.error(request, 'No department profile is linked to your account.')
+        return redirect('home')
+
+    allowed_programs = Program.objects.filter(department=department)
+
+    if request.method == 'POST':
+        form = StudentForm(
+            request.POST,
+            program_queryset=allowed_programs,
+        )
+        if form.is_valid():
+            student = form.save(commit=False)
+            student.user = None
+            student.save()
+            messages.success(request, 'Student record created successfully.')
+            return redirect('department_student_list')
+    else:
+        form = StudentForm(program_queryset=allowed_programs)
+
+    return render(request, 'portal/department/student_form.html', {
+        'department': department,
+        'form': form,
+        'title': 'Add Student',
+    })
+
+
+@role_required('department')
+def department_student_edit(request, student_id):
+    department = _get_department_for_user(request.user)
+    if department is None:
+        messages.error(request, 'No department profile is linked to your account.')
+        return redirect('home')
+
+    student = get_object_or_404(
+        Student,
+        pk=student_id,
+        program__department=department,
+    )
+    allowed_programs = Program.objects.filter(department=department)
+
+    if request.method == 'POST':
+        form = StudentForm(
+            request.POST,
+            instance=student,
+            program_queryset=allowed_programs,
+        )
+        if form.is_valid():
+            updated_student = form.save(commit=False)
+            # Never change or claim an existing student's login account here.
+            updated_student.user = student.user
+            updated_student.save()
+            messages.success(request, 'Student record updated successfully.')
+            return redirect('department_student_list')
+    else:
+        form = StudentForm(
+            instance=student,
+            program_queryset=allowed_programs,
+        )
+
+    return render(request, 'portal/department/student_form.html', {
+        'department': department,
+        'form': form,
+        'title': 'Edit Student',
+    })
+
+
+@role_required('department')
+@require_POST
+def department_student_delete(request, student_id):
+    department = _get_department_for_user(request.user)
+    if department is None:
+        messages.error(request, 'No department profile is linked to your account.')
+        return redirect('home')
+
+    student = get_object_or_404(
+        Student,
+        pk=student_id,
+        program__department=department,
+    )
+
+    try:
+        student.delete()
+        messages.success(request, 'Student record deleted successfully.')
+    except ProtectedError:
+        messages.error(
+            request,
+            'This student cannot be deleted because recruitment records are linked to the profile.',
+        )
+
+    return redirect('department_student_list')
 
 
 # ---------- COMPANY MANAGEMENT ----------
@@ -625,7 +898,274 @@ def internship_edit(request, internship_id):
     )
 
 
+# ---------- COMPANY PORTAL ----------
 
+def _get_company_for_user(user):
+    """Return the company explicitly linked to this authenticated account."""
+    return Company.objects.filter(user=user).first()
+
+
+@role_required('company')
+def company_dashboard(request):
+    company = _get_company_for_user(request.user)
+
+    if company is None:
+        messages.error(request, 'No company profile is linked to your account.')
+        return redirect('home')
+
+    internships = Internship.objects.filter(company=company)
+
+    context = {
+        'company': company,
+        'internship_count': internships.count(),
+        'open_internship_count': internships.filter(status='OPEN').count(),
+        'application_count': Application.objects.filter(
+            internship__company=company
+        ).count(),
+        'contact_count': CompanyContact.objects.filter(company=company).count(),
+        'recent_internships': internships.order_by('-posted_at')[:5],
+    }
+
+    return render(request, 'portal/company/dashboard.html', context)
+
+
+@role_required('company')
+def company_internship_list(request):
+    company = _get_company_for_user(request.user)
+
+    if company is None:
+        messages.error(request, 'No company profile is linked to your account.')
+        return redirect('home')
+
+    internships = (
+        Internship.objects
+        .filter(company=company)
+        .select_related('contact')
+        .order_by('-posted_at')
+    )
+
+    return render(request, 'portal/company/internships.html', {
+        'company': company,
+        'internships': internships,
+    })
+
+
+@role_required('company')
+def company_internship_create(request):
+    company = _get_company_for_user(request.user)
+
+    if company is None:
+        messages.error(request, 'No company profile is linked to your account.')
+        return redirect('home')
+
+    internship = Internship(company=company)
+
+    if request.method == 'POST':
+        form = CompanyInternshipForm(
+            request.POST,
+            instance=internship,
+            company=company,
+        )
+
+        if form.is_valid():
+            with transaction.atomic():
+                internship = form.save(commit=False)
+                internship.company = company
+                internship.full_clean()
+                internship.save()
+                form.save_m2m()
+                save_internship_skills(form, internship)
+
+            messages.success(request, 'Internship created successfully.')
+            return redirect('company_internship_list')
+    else:
+        form = CompanyInternshipForm(
+            instance=internship,
+            company=company,
+        )
+
+    return render(request, 'portal/company/internship_form.html', {
+        'form': form,
+        'company': company,
+        'page_title': 'Create Internship',
+    })
+
+
+@role_required('company')
+def company_internship_edit(request, internship_id):
+    company = _get_company_for_user(request.user)
+
+    if company is None:
+        messages.error(request, 'No company profile is linked to your account.')
+        return redirect('home')
+
+    internship = get_object_or_404(
+        Internship,
+        pk=internship_id,
+        company=company,
+    )
+
+    if request.method == 'POST':
+        form = CompanyInternshipForm(
+            request.POST,
+            instance=internship,
+            company=company,
+        )
+
+        if form.is_valid():
+            with transaction.atomic():
+                internship = form.save(commit=False)
+                internship.company = company
+                internship.full_clean()
+                internship.save()
+                form.save_m2m()
+                save_internship_skills(form, internship)
+
+            messages.success(request, 'Internship updated successfully.')
+            return redirect('company_internship_list')
+    else:
+        form = CompanyInternshipForm(
+            instance=internship,
+            company=company,
+        )
+
+    return render(request, 'portal/company/internship_form.html', {
+        'form': form,
+        'company': company,
+        'page_title': 'Edit Internship',
+    })
+
+
+@role_required('company')
+def company_contact_list(request):
+    company = _get_company_for_user(request.user)
+
+    if company is None:
+        messages.error(request, 'No company profile is linked to your account.')
+        return redirect('home')
+
+    contacts = CompanyContact.objects.filter(
+        company=company
+    ).order_by('person_name')
+
+    return render(request, 'portal/company/contacts.html', {
+        'company': company,
+        'contacts': contacts,
+    })
+
+
+@role_required('company')
+def company_portal_contact_create(request):
+    company = _get_company_for_user(request.user)
+
+    if company is None:
+        messages.error(request, 'No company profile is linked to your account.')
+        return redirect('home')
+
+    if request.method == 'POST':
+        form = CompanyContactForm(request.POST, company=company)
+
+        if form.is_valid():
+            contact = form.save(commit=False)
+            contact.company = company
+            contact.save()
+
+            messages.success(request, 'Contact added successfully.')
+            return redirect('company_contact_list')
+    else:
+        form = CompanyContactForm(company=company)
+
+    return render(request, 'portal/company/contact_form.html', {
+        'form': form,
+        'company': company,
+        'page_title': 'Add Contact',
+    })
+
+
+@role_required('company')
+def company_portal_contact_edit(request, contact_id):
+    company = _get_company_for_user(request.user)
+
+    if company is None:
+        messages.error(request, 'No company profile is linked to your account.')
+        return redirect('home')
+
+    contact = get_object_or_404(
+        CompanyContact,
+        pk=contact_id,
+        company=company,
+    )
+
+    if request.method == 'POST':
+        form = CompanyContactForm(request.POST, instance=contact)
+
+        if form.is_valid():
+            form.save()
+            messages.success(request, 'Contact updated successfully.')
+            return redirect('company_contact_list')
+    else:
+        form = CompanyContactForm(instance=contact)
+
+    return render(request, 'portal/company/contact_form.html', {
+        'form': form,
+        'company': company,
+        'page_title': 'Edit Contact',
+    })
+
+
+@role_required('company')
+@require_POST
+def company_portal_contact_delete(request, contact_id):
+    company = _get_company_for_user(request.user)
+
+    if company is None:
+        messages.error(request, 'No company profile is linked to your account.')
+        return redirect('home')
+
+    contact = get_object_or_404(
+        CompanyContact,
+        pk=contact_id,
+        company=company,
+    )
+
+    try:
+        contact.delete()
+        messages.success(request, 'Contact deleted successfully.')
+    except ProtectedError:
+        messages.error(
+            request,
+            'This contact cannot be deleted because it is used by an internship.'
+        )
+
+    return redirect('company_contact_list')
+
+
+@role_required('company')
+def company_applicants(request, internship_id):
+    company = _get_company_for_user(request.user)
+
+    if company is None:
+        messages.error(request, 'No company profile is linked to your account.')
+        return redirect('home')
+
+    internship = get_object_or_404(
+        Internship,
+        pk=internship_id,
+        company=company,
+    )
+
+    applications = (
+        Application.objects
+        .filter(internship=internship)
+        .select_related('student', 'status')
+        .order_by('-applied_at')
+    )
+
+    return render(request, 'portal/company/applicants.html', {
+        'company': company,
+        'internship': internship,
+        'applications': applications,
+    })
 
 def _get_logged_in_student(request):
     """Return only the student explicitly linked to this authenticated account."""
@@ -636,7 +1176,7 @@ def _get_logged_in_student(request):
 
 
 
-@login_required
+@role_required('student')
 def student_dashboard(request):
     """Show the authenticated student's internship activity."""
     student = _get_logged_in_student(request)
@@ -689,7 +1229,7 @@ def student_dashboard(request):
     )
 
 
-@login_required
+@role_required('student')
 @require_POST
 def student_offer_response(request, offer_id):
     """Allow a student to respond only to their own pending offer."""

@@ -1,0 +1,92 @@
+﻿{% extends 'portal/base.html' %}
+{% block title %}Department Dashboard | ICMS{% endblock %}
+{% block content %}
+<div class="section-heading">
+    <div class="section-eyebrow">Department workspace</div>
+    <h1>{{ department.department_name }}</h1>
+    <p class="mb-0">{{ department.department_code }} · Department overview and academic activity</p>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-4 col-lg">
+        <div class="card stat-card">
+            <div class="stat-label">Academic programs</div>
+            <div class="stat-value">{{ program_count }}</div>
+        </div>
+    </div>
+    <div class="col-md-4 col-lg">
+        <div class="card stat-card">
+            <div class="stat-label">Students</div>
+            <div class="stat-value">{{ student_count }}</div>
+        </div>
+    </div>
+    <div class="col-md-4 col-lg">
+        <div class="card stat-card">
+            <div class="stat-label">Applications</div>
+            <div class="stat-value">{{ application_count }}</div>
+        </div>
+    </div>
+    <div class="col-md-4 col-lg">
+        <div class="card stat-card">
+            <div class="stat-label">Internships applied to</div>
+            <div class="stat-value">{{ internship_count }}</div>
+        </div>
+    </div>
+    <div class="col-md-4 col-lg">
+        <div class="card stat-card">
+            <div class="stat-label">Placements</div>
+            <div class="stat-value">{{ placement_count }}</div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-6">
+        <div class="content-panel h-100">
+            <div class="content-panel-header d-flex justify-content-between align-items-center">
+                <h3 class="mb-0">Academic programs</h3>
+                <a href="{% url 'department_program_list' %}">View all</a>
+            </div>
+            <div class="content-panel-body">
+                {% for program in recent_programs %}
+                    <div class="d-flex justify-content-between py-2 border-bottom">
+                        <div>
+                            <strong>{{ program.program_name }}</strong>
+                            <div class="text-muted small">{{ program.program_code }}</div>
+                        </div>
+                        <span class="badge text-bg-light">{{ program.get_degree_level_display }}</span>
+                    </div>
+                {% empty %}
+                    <div class="empty-state">No programs have been added yet.</div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="content-panel h-100">
+            <div class="content-panel-header d-flex justify-content-between align-items-center">
+                <h3 class="mb-0">Recently added students</h3>
+                <a href="{% url 'department_student_list' %}">View all</a>
+            </div>
+            <div class="content-panel-body">
+                {% for student in recent_students %}
+                    <div class="d-flex justify-content-between py-2 border-bottom">
+                        <div>
+                            <strong>{{ student.first_name }} {{ student.last_name }}</strong>
+                            <div class="text-muted small">{{ student.roll_no }}</div>
+                        </div>
+                        <span class="text-muted small">{{ student.program.program_code }}</span>
+                    </div>
+                {% empty %}
+                    <div class="empty-state">No student records are available.</div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="alert alert-info mt-4">
+    Internship discovery remains platform-wide for students. These statistics describe activity by students enrolled in this department; they do not restrict which internships students can view.
+</div>
+{% endblock %}

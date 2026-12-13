@@ -1,0 +1,137 @@
+{% extends "portal/base.html" %}
+
+{% block title %}Company Dashboard | ICMS{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+        <span class="section-eyebrow">Employer workspace</span>
+        <h1 class="mt-2 mb-1">{{ company.name }}</h1>
+        <p class="mb-0">Manage your internship opportunities and applicants.</p>
+    </div>
+
+    <a href="{% url 'company_internship_create' %}" class="btn btn-primary">
+        + Post an internship
+    </a>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-6 col-lg-3">
+        <div class="card stat-card">
+            <div class="stat-label">Total internships</div>
+            <div class="stat-value">{{ internship_count }}</div>
+        </div>
+    </div>
+
+    <div class="col-6 col-lg-3">
+        <div class="card stat-card">
+            <div class="stat-label">Open internships</div>
+            <div class="stat-value">{{ open_internship_count }}</div>
+        </div>
+    </div>
+
+    <div class="col-6 col-lg-3">
+        <div class="card stat-card">
+            <div class="stat-label">Applications received</div>
+            <div class="stat-value">{{ application_count }}</div>
+        </div>
+    </div>
+
+    <div class="col-6 col-lg-3">
+        <div class="card stat-card">
+            <div class="stat-label">Company contacts</div>
+            <div class="stat-value">{{ contact_count }}</div>
+        </div>
+    </div>
+</div>
+
+<div class="content-panel">
+    <div class="content-panel-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div>
+            <h4 class="mb-1">Recent internships</h4>
+            <p class="text-muted mb-0">Review your latest published opportunities.</p>
+        </div>
+
+        <a href="{% url 'company_internship_list' %}" class="btn btn-outline-primary btn-sm">
+            Manage all internships
+        </a>
+    </div>
+
+    {% if recent_internships %}
+    <div class="table-responsive">
+        <table class="table mb-0">
+            <thead>
+                <tr>
+                    <th>Position</th>
+                    <th>Status</th>
+                    <th>Application deadline</th>
+                    <th class="text-end">Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for internship in recent_internships %}
+                <tr>
+                    <td>
+                        <div class="fw-semibold">{{ internship.title }}</div>
+                        <small class="text-muted">{{ internship.get_internship_type_display }}</small>
+                    </td>
+                    <td>
+                        {% if internship.status == "OPEN" %}
+                            <span class="badge text-bg-success">Open</span>
+                        {% elif internship.status == "FILLED" %}
+                            <span class="badge text-bg-primary">Filled</span>
+                        {% elif internship.status == "CLOSED" %}
+                            <span class="badge text-bg-secondary">Closed</span>
+                        {% else %}
+                            <span class="badge text-bg-light">{{ internship.get_status_display }}</span>
+                        {% endif %}
+                    </td>
+                    <td>{{ internship.deadline|date:"M d, Y" }}</td>
+                    <td class="text-end">
+                        <a href="{% url 'company_applicants' internship.pk %}"
+                           class="btn btn-outline-primary btn-sm">
+                            View applicants
+                        </a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="empty-state">
+        <h5>Your hiring workspace starts here</h5>
+        <p>You haven't posted any internships yet. Create your first opportunity to start receiving applications.</p>
+        <a href="{% url 'company_internship_create' %}" class="btn btn-primary mt-3">
+            Post your first internship
+        </a>
+    </div>
+    {% endif %}
+</div>
+
+<div class="row g-3 mt-2">
+    <div class="col-md-6">
+        <div class="card p-4 h-100">
+            <h5>Manage contacts</h5>
+            <p class="text-muted mb-3">
+                Maintain the company representatives associated with your internship opportunities.
+            </p>
+            <a href="{% url 'company_contact_list' %}" class="btn btn-outline-primary align-self-start">
+                Manage contacts
+            </a>
+        </div>
+    </div>
+
+    <div class="col-md-6">
+        <div class="card p-4 h-100">
+            <h5>Manage opportunities</h5>
+            <p class="text-muted mb-3">
+                Review, update and manage your company's internship listings.
+            </p>
+            <a href="{% url 'company_internship_list' %}" class="btn btn-outline-primary align-self-start">
+                View internships
+            </a>
+        </div>
+    </div>
+</div>
+{% endblock %}

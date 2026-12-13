@@ -1,34 +1,95 @@
-{% extends 'portal/base.html' %}
+{% extends "portal/base.html" %}
+
+{% block title %}ICMS | Internship & Career Opportunities{% endblock %}
 
 {% block content %}
-<h1 class="mb-4">Student Internship & Career Management System</h1>
+<section class="row align-items-center g-4 py-4 py-lg-5">
+    <div class="col-lg-7">
+        <span class="section-eyebrow">Internship & Career Management</span>
 
-<div class="row text-center">
-    <div class="col-md-3">
-        <div class="card p-3">
-            <h2>{{ total_students }}</h2>
-            <p class="text-muted">Registered Students</p>
-        </div>
-    </div>
-    <div class="col-md-3">
-        <div class="card p-3">
-            <h2>{{ total_companies }}</h2>
-            <p class="text-muted">Partner Companies</p>
-        </div>
-    </div>
-    <div class="col-md-3">
-        <div class="card p-3">
-            <h2>{{ open_internships }}</h2>
-            <p class="text-muted">Open Internships</p>
-        </div>
-    </div>
-    <div class="col-md-3">
-        <div class="card p-3">
-            <h2>{{ total_applications }}</h2>
-            <p class="text-muted">Total Applications</p>
-        </div>
-    </div>
-</div>
+        <h1 class="mt-3 mb-3" style="font-size: clamp(32px, 5vw, 48px); line-height: 1.18;">
+            Connect your education with your <span style="color: var(--icms-primary);">career.</span>
+        </h1>
 
-<a class="btn btn-primary mt-4" href="{% url 'internship_list' %}">Browse Internships</a>
+        <p class="fs-6 mb-4" style="max-width: 570px; line-height: 1.8;">
+            Discover internship opportunities, connect with employers and manage your professional journey through one platform.
+        </p>
+
+        <div class="d-flex flex-wrap gap-2">
+            <a href="{% url 'internship_list' %}" class="btn btn-primary btn-lg">
+                Explore internships
+            </a>
+        </div>
+
+        <div class="d-flex flex-wrap gap-4 mt-4 text-muted small">
+            <span>✓ Discover opportunities</span>
+            <span>✓ Track applications</span>
+            <span>✓ Manage career progress</span>
+        </div>
+    </div>
+
+    <div class="col-lg-5">
+        <div class="card p-4 p-lg-5">
+            <span class="section-eyebrow">The platform at a glance</span>
+            <h3 class="mt-2 mb-4">A connected career ecosystem</h3>
+
+            <div class="d-flex justify-content-between align-items-center py-3 border-bottom">
+                <span class="text-muted">Registered students</span>
+                <strong class="fs-4">{{ total_students }}</strong>
+            </div>
+
+            <div class="d-flex justify-content-between align-items-center py-3 border-bottom">
+                <span class="text-muted">Partner companies</span>
+                <strong class="fs-4">{{ total_companies }}</strong>
+            </div>
+
+            <div class="d-flex justify-content-between align-items-center py-3 border-bottom">
+                <span class="text-muted">Open internships</span>
+                <strong class="fs-4">{{ open_internships }}</strong>
+            </div>
+
+            <div class="d-flex justify-content-between align-items-center py-3">
+                <span class="text-muted">Applications submitted</span>
+                <strong class="fs-4">{{ total_applications }}</strong>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="mt-5">
+    <div class="section-heading">
+        <span class="section-eyebrow">How ICMS works</span>
+        <h2 class="mt-2">One platform. Three connected experiences.</h2>
+        <p>Designed to support students, employers and academic departments.</p>
+    </div>
+
+    <div class="row g-3">
+        <div class="col-md-4">
+            <div class="card p-4 h-100">
+                <h4>For students</h4>
+                <p class="mt-2 mb-0">
+                    Explore internships, submit applications and keep track of interviews and offers.
+                </p>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card p-4 h-100">
+                <h4>For employers</h4>
+                <p class="mt-2 mb-0">
+                    Publish internship opportunities, manage applicants and coordinate recruitment.
+                </p>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card p-4 h-100">
+                <h4>For departments</h4>
+                <p class="mt-2 mb-0">
+                    Coordinate student opportunities and monitor internship participation and outcomes.
+                </p>
+            </div>
+        </div>
+    </div>
+</section>
 {% endblock %}

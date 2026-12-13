@@ -1,0 +1,49 @@
+﻿{% extends 'portal/base.html' %}
+{% block title %}Department Programs | ICMS{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <div class="section-eyebrow">Academic management</div>
+        <h1>Programs</h1>
+        <p class="mb-0">{{ department.department_name }} · {{ programs.count }} programs</p>
+    </div>
+    <a href="{% url 'department_program_create' %}" class="btn btn-primary">Add program</a>
+</div>
+
+<div class="content-panel">
+    <div class="table-responsive">
+        <table class="table mb-0">
+            <thead>
+                <tr>
+                    <th>Program</th>
+                    <th>Code</th>
+                    <th>Degree</th>
+                    <th>Duration</th>
+                    <th>Students</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for program in programs %}
+                <tr>
+                    <td><strong>{{ program.program_name }}</strong></td>
+                    <td>{{ program.program_code }}</td>
+                    <td>{{ program.get_degree_level_display }}</td>
+                    <td>{{ program.duration_years }} years</td>
+                    <td>{{ program.students.count }}</td>
+                    <td class="text-nowrap">
+                        <a class="btn btn-sm btn-outline-primary" href="{% url 'department_program_edit' program.pk %}">Edit</a>
+                        <form method="post" action="{% url 'department_program_delete' program.pk %}" class="d-inline" onsubmit="return confirm('Delete this program?');">
+                            {% csrf_token %}
+                            <button class="btn btn-sm btn-outline-danger" type="submit">Delete</button>
+                        </form>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="6" class="empty-state">No programs found. Add your first program.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
