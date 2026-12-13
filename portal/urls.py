@@ -1,9 +1,27 @@
+
 from django.urls import path
+from django.contrib.auth.views import LoginView, LogoutView
+
 from . import views
+from .forms import PortalLoginForm
+
 
 urlpatterns = [
-    # Existing routes
     path('', views.home, name='home'),
+
+    # Authentication
+    path(
+        'login/',
+        LoginView.as_view(
+            template_name='portal/login.html',
+            authentication_form=PortalLoginForm,
+            redirect_authenticated_user=True,
+        ),
+        name='login',
+    ),
+    path('logout/', LogoutView.as_view(), name='logout'),
+
+    # Public internship pages
     path('internships/', views.internship_list, name='internship_list'),
     path('internships/<int:internship_id>/', views.internship_detail, name='internship_detail'),
     path('internships/<int:internship_id>/apply/', views.apply, name='apply'),
@@ -21,57 +39,22 @@ urlpatterns = [
     path('manage/programs/<int:program_id>/edit/', views.program_edit, name='program_edit'),
     path('manage/programs/<int:program_id>/delete/', views.program_delete, name='program_delete'),
 
-    # Company Management
+    # Company management
     path('manage/companies/', views.company_list, name='company_list'),
     path('manage/companies/add/', views.company_create, name='company_create'),
     path('manage/companies/<int:company_id>/edit/', views.company_edit, name='company_edit'),
     path('manage/companies/<int:company_id>/delete/', views.company_delete, name='company_delete'),
-    path(
-        'manage/companies/<int:company_id>/contacts/',
-        views.company_contacts,
-        name='company_contacts'
-    ),
-    path(
-        'manage/companies/<int:company_id>/contacts/add/',
-        views.company_contact_create,
-        name='company_contact_create'
-    ),
-    path(
-        'manage/company-contacts/<int:contact_id>/edit/',
-        views.company_contact_edit,
-        name='company_contact_edit'
-    ),
-    path(
-        'manage/company-contacts/<int:contact_id>/delete/',
-        views.company_contact_delete,
-        name='company_contact_delete'
-    ),
+    path('manage/companies/<int:company_id>/contacts/', views.company_contacts, name='company_contacts'),
+    path('manage/companies/<int:company_id>/contacts/add/', views.company_contact_create, name='company_contact_create'),
+    path('manage/company-contacts/<int:contact_id>/edit/', views.company_contact_edit, name='company_contact_edit'),
+    path('manage/company-contacts/<int:contact_id>/delete/', views.company_contact_delete, name='company_contact_delete'),
 
     # Internship management
-    path(
-        'manage/internships/',
-        views.internship_management_list,
-        name='internship_management_list'
-    ),
-    path(
-        'manage/internships/add/',
-        views.internship_create,
-        name='internship_create'
-    ),
-    path(
-        'manage/internships/<int:internship_id>/edit/',
-        views.internship_edit,
-        name='internship_edit'
-    ),
-    
-    path(
-        'dashboard/',
-        views.student_dashboard,
-        name='student_dashboard'
-    ),
-    path(
-        'offers/<int:offer_id>/respond/',
-        views.student_offer_response,
-        name='student_offer_response'
-    ),
+    path('manage/internships/', views.internship_management_list, name='internship_management_list'),
+    path('manage/internships/add/', views.internship_create, name='internship_create'),
+    path('manage/internships/<int:internship_id>/edit/', views.internship_edit, name='internship_edit'),
+
+    # Student portal
+    path('dashboard/', views.student_dashboard, name='student_dashboard'),
+    path('offers/<int:offer_id>/respond/', views.student_offer_response, name='student_offer_response'),
 ]

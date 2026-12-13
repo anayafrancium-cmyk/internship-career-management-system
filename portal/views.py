@@ -626,27 +626,14 @@ def internship_edit(request, internship_id):
 
 
 
+
 def _get_logged_in_student(request):
-    """Resolve a student only through the authenticated Django account."""
-    student = Student.objects.filter(user=request.user).first()
+    """Return only the student explicitly linked to this authenticated account."""
+    if not request.user.is_authenticated:
+        return None
 
-    if student:
-        return student
+    return Student.objects.filter(user=request.user).first()
 
-    # Support legacy accounts linked by roll number or email.
-    student = Student.objects.filter(
-        roll_no__iexact=request.user.username
-    ).first()
-
-    if student:
-        return student
-
-    if request.user.email:
-        return Student.objects.filter(
-            email__iexact=request.user.email
-        ).first()
-
-    return None
 
 
 @login_required

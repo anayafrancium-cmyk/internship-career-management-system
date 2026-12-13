@@ -768,3 +768,89 @@ class StaffManagementTests(TestCase):
                 internship=internship
             ).exists()
         )
+
+
+
+
+class AuthenticationAndStudentSecurityTests(TestCase):
+
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username='authstudent',
+            password='StrongTestPassword123',
+        )
+
+    def test_login_with_valid_credentials(self):
+        response = self.client.post(
+            reverse('login'),
+            {
+                'username': 'authstudent',
+                'password': 'StrongTestPassword123',
+            },
+        )
+
+        self.assertRedirects(response, reverse('home'))
+        self.assertTrue(
+            self.client.session.get('_auth_user_id')
+        )
+
+    def test_login_rejects_invalid_password(self):
+        response = self.client.post(
+            reverse('login'),
+            {
+                'username': 'authstudent',
+                'password': 'wrong-password',
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(
+            self.client.session.get('_auth_user_id')
+        )
+
+    def test_logout_requires_post(self):
+        self.client.force_login(self.user)
+
+        response = self.client.post(reverse('logout'))
+
+        self.assertRedirects(response, reverse('home'))
+        self.assertFalse(
+            self.client.session.get('_auth_user_id')
+        )
+
+    def test_student_dashboard_requires_login(self):
+        response = self.client.get(reverse('student_dashboard'))
+
+        self.assertRedirects(
+            response,
+            f"{reverse('login')}?next={reverse('student_dashboard')}",
+        )
+
+    def test_linked_student_can_access_dashboard(self):
+        student, user = make_student(
+            roll_no='AUTH001',
+            email='auth001@example.com',
+        )
+
+        self.client.force_login(user)
+
+        response = self.client.get(reverse('student_dashboard'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['student'].pk, student.pk)
+
+    def test_username_match_does_not_grant_student_access(self):
+        student, user = make_student(
+            roll_no='AUTH002',
+            email='auth002@example.com',
+        )
+
+        # Simulate an existing account whose profile link is absent.
+        student.user = None
+        student.save(update_fields=['user'])
+
+        self.client.force_login(user)
+
+        response = self.client.get(reverse('student_dashboard'))
+
+        self.assertRedirects(response, reverse('home'))

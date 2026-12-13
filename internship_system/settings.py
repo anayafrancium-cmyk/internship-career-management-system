@@ -88,3 +88,8 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 # Bootstrap uses "danger" where Django uses "error"
 from django.contrib.messages import constants as message_constants  # noqa: E402
 MESSAGE_TAGS = {message_constants.ERROR: 'danger'}
+
+# Authentication redirects
+LOGIN_URL = 'login'
+LOGIN_REDIRECT_URL = 'home'
+LOGOUT_REDIRECT_URL = 'home'
