@@ -9,6 +9,18 @@
     <p class="mb-0">Track your applications, interviews and career opportunities.</p>
 </div>
 
+<div class="d-flex flex-wrap gap-2 mt-3">
+    <a href="{% url 'student_profile' %}" class="btn btn-outline-primary btn-sm">
+        My Profile
+    </a>
+    <a href="{% url 'student_skill_list' %}" class="btn btn-outline-primary btn-sm">
+        My Skills
+    </a>
+    <a href="{% url 'student_resume_list' %}" class="btn btn-outline-primary btn-sm">
+        My Resumes
+    </a>
+</div>
+
 <div class="row g-3 mb-4">
     <div class="col-6 col-lg-3">
         <div class="card stat-card">

@@ -1,0 +1,50 @@
+{% extends "portal/base.html" %}
+{% block title %}My Resumes | ICMS{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <h2>My Resumes</h2>
+    <p class="text-muted">Upload and manage your PDF resumes. Maximum file size: 5 MB.</p>
+
+    <div class="content-panel p-4 mb-4">
+        <h5>Upload a resume</h5>
+        <form method="post" enctype="multipart/form-data">
+            {% csrf_token %}
+            {{ form.as_p }}
+            <button class="btn btn-primary">Upload Resume</button>
+        </form>
+    </div>
+
+    <div class="content-panel p-4">
+        <h5 class="mb-3">Uploaded resumes</h5>
+
+        {% for resume in resumes %}
+        <div class="d-flex justify-content-between align-items-center border-bottom py-3">
+            <div>
+                <h6 class="mb-1">{{ resume.title }}</h6>
+                <small class="text-muted">
+                    Uploaded {{ resume.uploaded_at|date:"M d, Y" }}
+                </small>
+            </div>
+
+            <div class="d-flex gap-2">
+                <a href="{% url 'student_resume_download' resume.id %}"
+                   class="btn btn-sm btn-outline-primary">Download</a>
+
+                <form method="post" action="{% url 'student_resume_delete' resume.id %}">
+                    {% csrf_token %}
+                    <button class="btn btn-sm btn-outline-danger"
+                            onclick="return confirm('Delete this resume?')">
+                        Delete
+                    </button>
+                </form>
+            </div>
+        </div>
+        {% empty %}
+        <div class="empty-state">
+            <p>No resumes uploaded yet.</p>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}
