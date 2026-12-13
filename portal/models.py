@@ -16,6 +16,13 @@ from django.db.models.functions import Upper
 
 
 class Department(models.Model):
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='department_profile',
+    )
     department_name = models.CharField(
         max_length=100,
         unique=True,
@@ -245,6 +252,13 @@ class StudentSkill(models.Model):
 
 
 class Company(models.Model):
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='company_profile',
+    )
     COMPANY_SIZE_CHOICES = [
         ('1-50', '1-50'),
         ('51-200', '51-200'),
