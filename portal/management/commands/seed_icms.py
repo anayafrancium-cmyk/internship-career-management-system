@@ -25,43 +25,58 @@ class Command(BaseCommand):
         def record(label, created):
             counts[label] = counts.get(label, 0) + int(created)
 
-        # Academic structure
+        # Academic structure: reuse existing university departments.
+        # Never create or modify departments during demo-data seeding.
         departments = {}
         for name, code in [
             ("Computer Science", "CS"),
             ("Software Engineering", "SE"),
             ("Data Science", "DS"),
         ]:
-            obj, created = Department.objects.get_or_create(
-                department_code=code,
-                defaults={
-                    "department_name": name,
-                    "verification_status": "APPROVED",
-                },
-            )
-            if obj.department_name != name:
-                raise ValueError(f"Department code conflict: {code}")
+            try:
+                obj = Department.objects.get(department_name=name)
+            except Department.DoesNotExist:
+                raise ValueError(
+                    f"Required department '{name}' does not exist. "
+                    "Create or approve it through the normal admin workflow."
+                )
+
+            if obj.verification_status != "APPROVED":
+                raise ValueError(
+                    f"Department '{name}' is not approved; refusing to seed."
+                )
+
             departments[code] = obj
-            record("Departments", created)
 
         programs = {}
         for name, code, dept in [
-            ("BS Computer Science", "BSCS", "CS"),
-            ("BS Software Engineering", "BSSE", "SE"),
-            ("BS Data Science", "BSDS", "DS"),
+            ("BS Computer Science", "BSCS_DEMO", "CS"),
+            ("BS Software Engineering", "BSSE_DEMO", "SE"),
+            ("BS Data Science", "BSDS_DEMO", "DS"),
         ]:
-            obj, created = Program.objects.get_or_create(
-                program_code=code,
-                defaults={
-                    "department": departments[dept],
-                    "program_name": name,
-                    "degree_level": "BACHELORS",
-                    "duration_years": Decimal("4.0"),
-                },
-            )
-            if obj.department_id != departments[dept].pk or obj.program_name != name:
-                raise ValueError(f"Program code conflict: {code}")
-            programs[code] = obj
+            obj = Program.objects.filter(
+                department=departments[dept],
+                program_name=name,
+            ).first()
+
+            if obj is None:
+                if Program.objects.filter(program_code=code).exists():
+                    raise ValueError(
+                        f"Program code '{code}' is already assigned to another program."
+                    )
+
+                obj = Program.objects.create(
+                    department=departments[dept],
+                    program_name=name,
+                    program_code=code,
+                    degree_level="BACHELORS",
+                    duration_years=Decimal("4.0"),
+                )
+                created = True
+            else:
+                created = False
+
+            programs[code.replace("_DEMO", "")] = obj
             record("Programs", created)
 
         # Reusable skills
