@@ -1589,6 +1589,15 @@ class DepartmentPortalTests(TestCase):
         self.assertEqual(response.context['student_count'], 1)
         self.assertEqual(response.context['application_count'], 0)
         self.assertEqual(response.context['placement_count'], 0)
+        self.assertEqual(response.context['active_student_count'], 0)
+        self.assertEqual(response.context['internship_count'], 0)
+        self.assertEqual(response.context['interview_count'], 0)
+        self.assertEqual(response.context['offer_count'], 0)
+        self.assertEqual(response.context['employers_engaged_count'], 0)
+        self.assertEqual(response.context['student_engagement_rate'], 0)
+        self.assertEqual(response.context['placement_rate'], 0)
+        self.assertEqual(response.context['status_breakdown'], [])
+        self.assertEqual(response.context['top_employers'], [])
 
     def test_program_list_only_shows_own_programs(self):
         response = self.client.get(

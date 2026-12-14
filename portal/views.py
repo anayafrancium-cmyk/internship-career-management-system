@@ -544,6 +544,11 @@ def _get_department_for_user(user):
 
 @role_required('department')
 def department_dashboard(request):
+    """Department-scoped academic and recruitment intelligence dashboard."""
+    from django.db.models import Count, F
+    from django.utils import timezone
+    from .models import Interview, Offer
+
     department = _get_department_for_user(request.user)
 
     if department is None:
@@ -552,25 +557,144 @@ def department_dashboard(request):
 
     programs = Program.objects.filter(department=department)
     students = Student.objects.filter(program__department=department)
+
+    # Every recruitment metric is scoped through the applicant's program.
     applications = Application.objects.filter(
         student__program__department=department
+    ).select_related('student', 'internship', 'status')
+
+    interviews = Interview.objects.filter(
+        application__student__program__department=department
     )
+
+    offers = Offer.objects.filter(
+        application__student__program__department=department
+    )
+
     placements = Placement.objects.filter(
         offer__application__student__program__department=department
     )
 
+    now = timezone.now()
+
+    program_count = programs.count()
+    student_count = students.count()
+    application_count = applications.count()
+    active_student_count = applications.values('student_id').distinct().count()
+    internship_count = applications.values('internship_id').distinct().count()
+    interview_count = interviews.count()
+    upcoming_interview_count = interviews.filter(
+        interview_date__gte=now,
+        result='PENDING',
+    ).count()
+    offer_count = offers.count()
+    pending_offer_count = offers.filter(status='PENDING').count()
+    accepted_offer_count = offers.filter(status='ACCEPTED').count()
+    placement_count = placements.count()
+    active_placement_count = placements.filter(
+        status__in=['UPCOMING', 'ONGOING']
+    ).count()
+    completed_placement_count = placements.filter(
+        status='COMPLETED'
+    ).count()
+
+    # Group application statuses without multiplying application rows.
+    status_breakdown = list(
+        applications.values('status__name')
+        .annotate(total=Count('id'))
+        .order_by('-total', 'status__name')
+    )
+    max_status_count = max(
+        (row['total'] for row in status_breakdown),
+        default=0,
+    )
+    for row in status_breakdown:
+        row['percentage'] = round(
+            row['total'] * 100 / max_status_count, 1
+        ) if max_status_count else 0
+
+    offer_status_breakdown = list(
+        offers.values('status')
+        .annotate(total=Count('id'))
+        .order_by('-total', 'status')
+    )
+
+    placement_status_breakdown = list(
+        placements.values('status')
+        .annotate(total=Count('id'))
+        .order_by('-total', 'status')
+    )
+
+    # These are employers receiving applications from this department's
+    # students, not a claim that a formal department-company partnership exists.
+    top_employers = list(
+        applications.values(
+            'internship__company_id',
+            company_name=F('internship__company__name'),
+        )
+        .annotate(
+            application_count=Count('id'),
+            student_count=Count('student', distinct=True),
+            internship_count=Count('internship', distinct=True),
+        )
+        .order_by('-application_count', 'company_name')[:5]
+    )
+
+    employers_engaged_count = (
+        applications.values('internship__company_id')
+        .distinct()
+        .count()
+    )
+
+    recent_applications = applications.order_by('-applied_at')[:8]
+    recent_interviews = (
+        interviews.select_related(
+            'application',
+            'application__student',
+            'application__internship',
+        )
+        .order_by('-interview_date')[:5]
+    )
+
+    recent_students = (
+        students.select_related('program').order_by('-id')[:5]
+    )
+    recent_programs = programs.order_by('program_name')[:5]
+
+    student_engagement_rate = round(
+        active_student_count * 100 / student_count, 1
+    ) if student_count else 0
+
+    placement_rate = round(
+        placement_count * 100 / application_count, 1
+    ) if application_count else 0
+
     context = {
         'department': department,
-        'program_count': programs.count(),
-        'student_count': students.count(),
-        'application_count': applications.count(),
-        'placement_count': placements.count(),
-        'internship_count': applications.values('internship_id').distinct().count(),
-        'recent_students': (
-            students.select_related('program')
-            .order_by('-id')[:5]
-        ),
-        'recent_programs': programs.order_by('program_name')[:5],
+        'program_count': program_count,
+        'student_count': student_count,
+        'application_count': application_count,
+        'active_student_count': active_student_count,
+        'internship_count': internship_count,
+        'interview_count': interview_count,
+        'upcoming_interview_count': upcoming_interview_count,
+        'offer_count': offer_count,
+        'pending_offer_count': pending_offer_count,
+        'accepted_offer_count': accepted_offer_count,
+        'placement_count': placement_count,
+        'active_placement_count': active_placement_count,
+        'completed_placement_count': completed_placement_count,
+        'employers_engaged_count': employers_engaged_count,
+        'student_engagement_rate': student_engagement_rate,
+        'placement_rate': placement_rate,
+        'status_breakdown': status_breakdown,
+        'offer_status_breakdown': offer_status_breakdown,
+        'placement_status_breakdown': placement_status_breakdown,
+        'top_employers': top_employers,
+        'recent_applications': recent_applications,
+        'recent_interviews': recent_interviews,
+        'recent_students': recent_students,
+        'recent_programs': recent_programs,
     }
 
     return render(request, 'portal/department/dashboard.html', context)

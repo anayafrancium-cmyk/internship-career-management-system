@@ -1,92 +1,320 @@
-﻿{% extends 'portal/base.html' %}
-{% block title %}Department Dashboard | ICMS{% endblock %}
+{% extends "portal/base.html" %}
+
 {% block content %}
-<div class="section-heading">
-    <div class="section-eyebrow">Department workspace</div>
-    <h1>{{ department.department_name }}</h1>
-    <p class="mb-0">{{ department.department_code }} · Department overview and academic activity</p>
-</div>
+<div class="container-fluid py-4">
 
-<div class="row g-3 mb-4">
-    <div class="col-md-4 col-lg">
-        <div class="card stat-card">
-            <div class="stat-label">Academic programs</div>
-            <div class="stat-value">{{ program_count }}</div>
+    <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+        <div>
+            <p class="text-uppercase text-muted small fw-semibold mb-1">
+                Department workspace
+            </p>
+            <h2 class="fw-bold mb-1">{{ department.department_name }}</h2>
+            <p class="text-muted mb-0">
+                Academic performance and recruitment activity overview
+                <span class="mx-1">·</span>
+                {{ department.department_code }}
+            </p>
+        </div>
+        <div class="text-end">
+            <span class="badge bg-success-subtle text-success border border-success-subtle px-3 py-2">
+                Department account
+            </span>
         </div>
     </div>
-    <div class="col-md-4 col-lg">
-        <div class="card stat-card">
-            <div class="stat-label">Students</div>
-            <div class="stat-value">{{ student_count }}</div>
-        </div>
-    </div>
-    <div class="col-md-4 col-lg">
-        <div class="card stat-card">
-            <div class="stat-label">Applications</div>
-            <div class="stat-value">{{ application_count }}</div>
-        </div>
-    </div>
-    <div class="col-md-4 col-lg">
-        <div class="card stat-card">
-            <div class="stat-label">Internships applied to</div>
-            <div class="stat-value">{{ internship_count }}</div>
-        </div>
-    </div>
-    <div class="col-md-4 col-lg">
-        <div class="card stat-card">
-            <div class="stat-label">Placements</div>
-            <div class="stat-value">{{ placement_count }}</div>
-        </div>
-    </div>
-</div>
 
-<div class="row g-4">
-    <div class="col-lg-6">
-        <div class="content-panel h-100">
-            <div class="content-panel-header d-flex justify-content-between align-items-center">
-                <h3 class="mb-0">Academic programs</h3>
-                <a href="{% url 'department_program_list' %}">View all</a>
+    <div class="alert alert-info border-0 shadow-sm mb-4" role="alert">
+        <strong>Platform-wide internship access:</strong>
+        Students can discover internships across all departments and companies.
+        The employer figures below reflect recruitment activity involving your
+        department's students, not formal partnership records.
+    </div>
+
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-xl-3">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <p class="text-muted small mb-2">Students</p>
+                    <h2 class="fw-bold mb-1">{{ student_count }}</h2>
+                    <span class="small text-muted">{{ active_student_count }} with applications</span>
+                </div>
             </div>
-            <div class="content-panel-body">
-                {% for program in recent_programs %}
-                    <div class="d-flex justify-content-between py-2 border-bottom">
-                        <div>
-                            <strong>{{ program.program_name }}</strong>
-                            <div class="text-muted small">{{ program.program_code }}</div>
-                        </div>
-                        <span class="badge text-bg-light">{{ program.get_degree_level_display }}</span>
+        </div>
+        <div class="col-6 col-xl-3">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <p class="text-muted small mb-2">Academic programs</p>
+                    <h2 class="fw-bold mb-1">{{ program_count }}</h2>
+                    <span class="small text-muted">Managed by this department</span>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-xl-3">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <p class="text-muted small mb-2">Applications</p>
+                    <h2 class="fw-bold mb-1">{{ application_count }}</h2>
+                    <span class="small text-muted">{{ internship_count }} distinct internships</span>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-xl-3">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <p class="text-muted small mb-2">Employers engaged</p>
+                    <h2 class="fw-bold mb-1">{{ employers_engaged_count }}</h2>
+                    <span class="small text-muted">Received student applications</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-xl-3">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <p class="text-muted small mb-2">Interviews</p>
+                    <h3 class="fw-bold mb-1">{{ interview_count }}</h3>
+                    <span class="small text-muted">{{ upcoming_interview_count }} upcoming and pending</span>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-xl-3">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <p class="text-muted small mb-2">Offers issued</p>
+                    <h3 class="fw-bold mb-1">{{ offer_count }}</h3>
+                    <span class="small text-muted">{{ pending_offer_count }} awaiting response</span>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-xl-3">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <p class="text-muted small mb-2">Placements</p>
+                    <h3 class="fw-bold mb-1">{{ placement_count }}</h3>
+                    <span class="small text-muted">{{ completed_placement_count }} completed</span>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-xl-3">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <p class="text-muted small mb-2">Active placements</p>
+                    <h3 class="fw-bold mb-1">{{ active_placement_count }}</h3>
+                    <span class="small text-muted">Upcoming or ongoing</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-3 mb-4">
+        <div class="col-lg-6">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <h5 class="fw-bold mb-0">Application pipeline</h5>
+                        <span class="small text-muted">{{ application_count }} total</span>
                     </div>
-                {% empty %}
-                    <div class="empty-state">No programs have been added yet.</div>
-                {% endfor %}
-            </div>
-        </div>
-    </div>
-
-    <div class="col-lg-6">
-        <div class="content-panel h-100">
-            <div class="content-panel-header d-flex justify-content-between align-items-center">
-                <h3 class="mb-0">Recently added students</h3>
-                <a href="{% url 'department_student_list' %}">View all</a>
-            </div>
-            <div class="content-panel-body">
-                {% for student in recent_students %}
-                    <div class="d-flex justify-content-between py-2 border-bottom">
-                        <div>
-                            <strong>{{ student.first_name }} {{ student.last_name }}</strong>
-                            <div class="text-muted small">{{ student.roll_no }}</div>
+                    {% for item in status_breakdown %}
+                        <div class="mb-3">
+                            <div class="d-flex justify-content-between small mb-1">
+                                <span class="fw-semibold">{{ item.status__name }}</span>
+                                <span class="text-muted">{{ item.total }}</span>
+                            </div>
+                            <div class="progress" style="height: 8px;">
+                                <div class="progress-bar" role="progressbar"
+                                     style="width: {{ item.percentage }}%;"
+                                     aria-valuenow="{{ item.percentage }}"
+                                     aria-valuemin="0" aria-valuemax="100"></div>
+                            </div>
                         </div>
-                        <span class="text-muted small">{{ student.program.program_code }}</span>
+                    {% empty %}
+                        <div class="text-center text-muted py-4">
+                            <p class="mb-1">No applications yet</p>
+                            <small>Application status analytics will appear here as students apply.</small>
+                        </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-6">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <h5 class="fw-bold mb-3">Recruitment outcomes</h5>
+                    <div class="row g-3 mb-3">
+                        <div class="col-6">
+                            <div class="rounded bg-light p-3 h-100">
+                                <p class="small text-muted mb-1">Student engagement</p>
+                                <h3 class="fw-bold mb-0">{{ student_engagement_rate }}%</h3>
+                                <small class="text-muted">Students with at least one application</small>
+                            </div>
+                        </div>
+                        <div class="col-6">
+                            <div class="rounded bg-light p-3 h-100">
+                                <p class="small text-muted mb-1">Placement/application ratio</p>
+                                <h3 class="fw-bold mb-0">{{ placement_rate }}%</h3>
+                                <small class="text-muted">Current placements divided by applications</small>
+                            </div>
+                        </div>
                     </div>
-                {% empty %}
-                    <div class="empty-state">No student records are available.</div>
-                {% endfor %}
+
+                    <h6 class="fw-semibold mt-3">Offer status</h6>
+                    {% for item in offer_status_breakdown %}
+                        <div class="d-flex justify-content-between border-bottom py-2 small">
+                            <span>{{ item.status|title }}</span>
+                            <strong>{{ item.total }}</strong>
+                        </div>
+                    {% empty %}
+                        <p class="small text-muted mb-3">No offers have been issued yet.</p>
+                    {% endfor %}
+
+                    <h6 class="fw-semibold mt-3">Placement status</h6>
+                    {% for item in placement_status_breakdown %}
+                        <div class="d-flex justify-content-between border-bottom py-2 small">
+                            <span>{{ item.status|title }}</span>
+                            <strong>{{ item.total }}</strong>
+                        </div>
+                    {% empty %}
+                        <p class="small text-muted mb-0">No placements have been recorded yet.</p>
+                    {% endfor %}
+                </div>
             </div>
         </div>
     </div>
-</div>
 
-<div class="alert alert-info mt-4">
-    Internship discovery remains platform-wide for students. These statistics describe activity by students enrolled in this department; they do not restrict which internships students can view.
+    <div class="row g-3 mb-4">
+        <div class="col-lg-6">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <h5 class="fw-bold mb-3">Top employers by application activity</h5>
+                    {% for employer in top_employers %}
+                        <div class="d-flex justify-content-between align-items-center border-bottom py-3">
+                            <div>
+                                <div class="fw-semibold">{{ employer.company_name }}</div>
+                                <small class="text-muted">
+                                    {{ employer.student_count }} students
+                                    · {{ employer.internship_count }} internships
+                                </small>
+                            </div>
+                            <span class="badge bg-primary-subtle text-primary">
+                                {{ employer.application_count }} applications
+                            </span>
+                        </div>
+                    {% empty %}
+                        <div class="text-center text-muted py-4">
+                            <p class="mb-1">No employer activity yet</p>
+                            <small>Employers will appear when department students apply to their internships.</small>
+                        </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-6">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <h5 class="fw-bold mb-3">Recent interviews</h5>
+                    {% for interview in recent_interviews %}
+                        <div class="border-bottom py-3">
+                            <div class="fw-semibold">{{ interview.application.student }}</div>
+                            <div class="small text-muted">
+                                {{ interview.application.internship }}
+                            </div>
+                            <div class="d-flex justify-content-between mt-1 small">
+                                <span>Round {{ interview.interview_round }} · {{ interview.mode|title }}</span>
+                                <span>{{ interview.interview_date|date:"M j, Y · P" }}</span>
+                            </div>
+                            <span class="badge bg-secondary-subtle text-secondary mt-2">
+                                {{ interview.get_result_display }}
+                            </span>
+                        </div>
+                    {% empty %}
+                        <p class="text-muted text-center py-4 mb-0">
+                            No interviews have been scheduled for your students.
+                        </p>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-body">
+            <h5 class="fw-bold mb-3">Recent applications</h5>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Student</th>
+                            <th>Internship</th>
+                            <th>Employer</th>
+                            <th>Status</th>
+                            <th>Applied</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for application in recent_applications %}
+                            <tr>
+                                <td class="fw-semibold">{{ application.student }}</td>
+                                <td>{{ application.internship }}</td>
+                                <td>{{ application.internship.company.name }}</td>
+                                <td>
+                                    <span class="badge bg-secondary-subtle text-secondary">
+                                        {{ application.status.name }}
+                                    </span>
+                                </td>
+                                <td class="text-muted small">{{ application.applied_at|date:"M j, Y" }}</td>
+                            </tr>
+                        {% empty %}
+                            <tr>
+                                <td colspan="5" class="text-center text-muted py-4">
+                                    No student applications to display yet.
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-3">
+        <div class="col-lg-6">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <h5 class="fw-bold mb-3">Recent students</h5>
+                    {% for student in recent_students %}
+                        <div class="d-flex justify-content-between border-bottom py-2">
+                            <div>
+                                <div class="fw-semibold">{{ student }}</div>
+                                <small class="text-muted">{{ student.roll_no }}</small>
+                            </div>
+                            <small class="text-muted">{{ student.program.program_name }}</small>
+                        </div>
+                    {% empty %}
+                        <p class="text-muted mb-0">No students are registered under this department.</p>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-6">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <h5 class="fw-bold mb-3">Academic programs</h5>
+                    {% for program in recent_programs %}
+                        <div class="d-flex justify-content-between border-bottom py-2">
+                            <span class="fw-semibold">{{ program.program_name }}</span>
+                            <small class="text-muted">{{ program.program_code }}</small>
+                        </div>
+                    {% empty %}
+                        <p class="text-muted mb-0">No programs have been created yet.</p>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+
 </div>
 {% endblock %}
