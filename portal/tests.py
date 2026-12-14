@@ -1474,6 +1474,172 @@ class CompanyPortalTests(TestCase):
         self.assertEqual(offer.status, 'ACCEPTED')
         self.assertEqual(application.status.name, 'ACCEPTED')
 
+    def test_complete_recruitment_lifecycle_from_application_to_placement(self):
+        # 1. Student submits an application using their own saved resume.
+        student, student_user = make_student(
+            roll_no='FULL_LIFECYCLE_2026',
+            email='full_lifecycle_2026@example.com',
+        )
+        resume = make_resume(student, title='Lifecycle CV')
+
+        self.client.logout()
+        self.client.force_login(student_user)
+
+        response = self.client.post(
+            reverse('apply', args=[self.own_internship.pk]),
+            {
+                'existing_resume': resume.pk,
+                'cover_letter': 'I am interested in this engineering internship.',
+            },
+        )
+
+        self.assertRedirects(response, reverse('application_success'))
+
+        application = Application.objects.get(
+            student=student,
+            internship=self.own_internship,
+        )
+        self.assertEqual(application.status.name, 'SUBMITTED')
+
+        # 2. Company reviews the application.
+        self.client.logout()
+        self.client.force_login(self.company_user)
+
+        under_review, _ = ApplicationStatus.objects.get_or_create(
+            name='UNDER_REVIEW'
+        )
+
+        response = self.client.post(
+            reverse(
+                'company_application_status_update',
+                args=[application.pk],
+            ),
+            {
+                'status': under_review.pk,
+                'note': 'Application reviewed by the recruitment team.',
+            },
+        )
+
+        self.assertRedirects(
+            response,
+            reverse('company_applicants', args=[self.own_internship.pk]),
+        )
+
+        application.refresh_from_db()
+        self.assertEqual(application.status.name, 'UNDER_REVIEW')
+
+        # 3. Company schedules an interview.
+        interview_date = (
+            TODAY + datetime.timedelta(days=5)
+        ).strftime('%Y-%m-%d') + 'T10:00'
+
+        response = self.client.post(
+            reverse('company_interview_create', args=[application.pk]),
+            {
+                'interview_round': '1',
+                'interview_date': interview_date,
+                'mode': 'ONLINE',
+                'interview_location': 'Online meeting',
+                'interviewer_name': 'HR Manager',
+                'interviewer_email': 'hr@example.com',
+                'result': 'PENDING',
+                'feedback': '',
+                'log_status': 'on',
+            },
+        )
+
+        self.assertRedirects(
+            response,
+            reverse('company_applicants', args=[self.own_internship.pk]),
+        )
+        self.assertTrue(
+            Interview.objects.filter(
+                application=application,
+                interview_round=1,
+            ).exists()
+        )
+
+        application.refresh_from_db()
+        self.assertEqual(application.status.name, 'INTERVIEWED')
+
+        # 4. Company issues an offer.
+        response = self.client.post(
+            reverse('company_offer_create', args=[application.pk]),
+            {
+                'stipend': '25000.00',
+                'offered_duration': '3',
+                'joining_date': (
+                    TODAY + datetime.timedelta(days=30)
+                ).isoformat(),
+                'offer_expiry_date': (
+                    TODAY + datetime.timedelta(days=14)
+                ).isoformat(),
+            },
+        )
+
+        self.assertRedirects(
+            response,
+            reverse('company_applicants', args=[self.own_internship.pk]),
+        )
+
+        offer = Offer.objects.get(application=application)
+        self.assertEqual(offer.status, 'PENDING')
+
+        application.refresh_from_db()
+        self.assertEqual(application.status.name, 'OFFERED')
+
+        # 5. Student accepts their own offer.
+        self.client.logout()
+        self.client.force_login(student_user)
+
+        response = self.client.post(
+            reverse('student_offer_response', args=[offer.pk]),
+            {'decision': 'ACCEPTED'},
+        )
+
+        self.assertEqual(response.status_code, 302)
+
+        offer.refresh_from_db()
+        application.refresh_from_db()
+
+        self.assertEqual(offer.status, 'ACCEPTED')
+        self.assertEqual(application.status.name, 'ACCEPTED')
+
+        # 6. Company creates the placement from the accepted offer.
+        self.client.logout()
+        self.client.force_login(self.company_user)
+
+        response = self.client.post(
+            reverse('company_placement_create'),
+            {
+                'offer': offer.pk,
+                'start_date': '',
+                'end_date': '',
+                'status': 'UPCOMING',
+            },
+        )
+
+        self.assertRedirects(
+            response,
+            reverse('company_placement_list'),
+        )
+
+        placement = Placement.objects.get(offer=offer)
+        self.assertEqual(placement.status, 'UPCOMING')
+        self.assertIsNone(placement.start_date)
+        self.assertIsNone(placement.end_date)
+
+        # 7. Confirm the complete workflow produced a history trail.
+        history = list(
+            ApplicationStatusHistory.objects.filter(
+                application=application
+            ).values_list('status__name', flat=True)
+        )
+
+        self.assertEqual(
+            history,
+            ['SUBMITTED', 'UNDER_REVIEW', 'INTERVIEWED', 'OFFERED', 'ACCEPTED'],
+        )
     def test_company_cannot_access_foreign_recruitment_actions(self):
         application, student, student_user = self.make_application(
             company=self.other_company,
