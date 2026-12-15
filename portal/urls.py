@@ -145,6 +145,11 @@ urlpatterns = [
         name='company_applicants',
     ),
     path(
+        'company/applications/<int:application_id>/resume/',
+        views.company_resume_download,
+        name='company_resume_download',
+    ),
+    path(
         'company/contacts/',
         views.company_contact_list,
         name='company_contact_list',

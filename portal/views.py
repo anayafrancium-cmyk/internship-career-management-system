@@ -10,6 +10,8 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.db import IntegrityError, transaction
 from django.contrib import messages
+from django.http import FileResponse, Http404
+from django.db.models import Count
 from .permissions import  role_required, system_admin_required
 from django.contrib.auth.decorators import login_required
 from django.db import IntegrityError, transaction
@@ -1505,7 +1507,8 @@ def company_applicants(request, internship_id):
     applications = (
         Application.objects
         .filter(internship=internship)
-        .select_related('student', 'status')
+        .select_related('student', 'status', 'resume', 'offer')
+        .prefetch_related('interviews', 'status_history__status')
         .order_by('-applied_at')
     )
 
@@ -1517,12 +1520,58 @@ def company_applicants(request, internship_id):
             'REJECTED',
         ]
     ).order_by('name')
+
+    status_summary = [
+        {'name': item['status__name'], 'count': item['total']}
+        for item in (
+            applications.values('status__name')
+            .annotate(total=Count('pk'))
+            .order_by('status__name')
+        )
+    ]
+
     return render(request, 'portal/company/applicants.html', {
         'company': company,
         'internship': internship,
         'applications': applications,
         'status_options': status_options,
+        'status_summary': status_summary,
     })
+
+
+@role_required('company')
+def company_resume_download(request, application_id):
+    """Download only the resume attached to this company's application."""
+    company = _get_company_for_user(request.user)
+
+    if company is None:
+        messages.error(request, 'No company profile is linked to your account.')
+        return redirect('home')
+
+    application = get_object_or_404(
+        Application.objects.select_related('student', 'resume'),
+        pk=application_id,
+        internship__company=company,
+    )
+
+    resume = application.resume
+
+    if not resume.file:
+        raise Http404('No resume file is available for this application.')
+
+    try:
+        file_handle = resume.file.open('rb')
+    except (OSError, ValueError):
+        raise Http404('The resume file could not be found.')
+
+    filename = f"{application.student.roll_no}_resume.pdf"
+
+    return FileResponse(
+        file_handle,
+        as_attachment=True,
+        filename=filename,
+        content_type='application/pdf',
+    )
 
 
 @role_required('company')

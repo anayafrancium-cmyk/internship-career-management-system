@@ -1308,6 +1308,43 @@ class CompanyPortalTests(TestCase):
         )
 
 
+    def test_company_can_download_own_applicant_resume(self):
+        from django.core.files.base import ContentFile
+
+        application, student, student_user = self.make_application(
+            roll_no='RESUME_DOWNLOAD_TEST',
+        )
+        application.resume.file.save(
+            'candidate.pdf',
+            ContentFile(b'%PDF-1.4 test resume content'),
+            save=True,
+        )
+        self.addCleanup(application.resume.file.delete, save=False)
+
+        response = self.client.get(
+            reverse('company_resume_download', args=[application.pk])
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response['Content-Type'], 'application/pdf')
+        self.assertIn('attachment;', response['Content-Disposition'])
+        self.assertEqual(
+            b''.join(response.streaming_content),
+            b'%PDF-1.4 test resume content',
+        )
+
+    def test_company_cannot_download_foreign_applicant_resume(self):
+        application, student, student_user = self.make_application(
+            company=self.other_company,
+            roll_no='FOREIGN_RESUME_TEST',
+        )
+
+        response = self.client.get(
+            reverse('company_resume_download', args=[application.pk])
+        )
+
+        self.assertEqual(response.status_code, 404)
+
     def test_company_can_update_own_application_status(self):
         application, student, student_user = self.make_application()
 
