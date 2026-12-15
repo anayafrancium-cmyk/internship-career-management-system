@@ -1,14 +1,16 @@
-﻿{% extends "portal/base.html" %}
+{% extends "portal/base.html" %}
 
 {% block title %}Sign In | ICMS{% endblock %}
 
 {% block content %}
-<div class="row justify-content-center py-5">
-    <div class="col-md-6 col-lg-5">
-        <div class="card p-4 shadow-sm">
-            <h2 class="mb-2">Welcome back</h2>
+<div class="py-3 py-lg-5">
+    <div class="icms-auth-shell">
+        <div class="icms-auth-card">
+            <div class="icms-auth-mark mb-4">I</div>
+            <span class="section-eyebrow">Your career workspace</span>
+            <h1 class="h2 mt-2 mb-2">Welcome back.</h1>
             <p class="text-muted mb-4">
-                Sign in to your Internship & Career Management account.
+                Sign in to access your Internship & Career Management account.
             </p>
 
             <form method="post">
@@ -22,25 +24,26 @@
 
                 {% for field in form %}
                     <div class="mb-3">
-                        <label class="form-label" for="{{ field.id_for_label }}">
+                        <label class="form-label fw-semibold"
+                               for="{{ field.id_for_label }}">
                             {{ field.label }}
                         </label>
                         {{ field }}
                         {% for error in field.errors %}
-                            <div class="text-danger small">{{ error }}</div>
+                            <div class="text-danger small mt-1">{{ error }}</div>
                         {% endfor %}
                     </div>
                 {% endfor %}
 
                 <input type="hidden" name="next" value="{{ next }}">
 
-                <button type="submit" class="btn btn-dark w-100">
-                    Sign In
+                <button type="submit" class="btn btn-primary btn-lg w-100 mt-2">
+                    Sign in to ICMS
                 </button>
             </form>
 
-            <hr class="my-4">
-            <p class="small text-muted mb-2">New organization account?</p>
+            <div class="text-center text-muted small my-4">OR</div>
+
             <div class="d-grid gap-2">
                 <a class="btn btn-outline-primary"
                    href="{% url 'company_register' %}">
@@ -51,10 +54,12 @@
                     Request department access
                 </a>
             </div>
-            <p class="small text-muted mt-3 mb-0">
+
+            <div class="icms-trust-note mt-4">
                 Student accounts are provisioned through the university.
                 Contact your department for student account activation.
-            </p>
+                Organization accounts require verification before privileged access.
+            </div>
         </div>
     </div>
 </div>

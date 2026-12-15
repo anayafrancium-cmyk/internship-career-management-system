@@ -553,3 +553,131 @@ p {
         font-size: 1.65rem;
     }
 }
+
+
+/* Landing and authentication pages */
+.icms-hero {
+    position: relative;
+    overflow: hidden;
+    border-radius: 22px;
+    padding: clamp(28px, 5vw, 60px);
+    background: linear-gradient(125deg, #102747 0%, #1b477e 65%, #2457a6 100%);
+    color: #fff;
+    box-shadow: 0 18px 45px rgba(17, 36, 61, .16);
+}
+
+.icms-hero::after {
+    content: "";
+    position: absolute;
+    width: 340px;
+    height: 340px;
+    right: -100px;
+    top: -130px;
+    border-radius: 50%;
+    border: 1px solid rgba(255,255,255,.13);
+    box-shadow: 0 0 0 35px rgba(255,255,255,.035),
+                0 0 0 75px rgba(255,255,255,.025);
+    pointer-events: none;
+}
+
+.icms-hero h1,
+.icms-hero p {
+    color: #fff;
+    position: relative;
+    z-index: 1;
+}
+
+.icms-hero h1 {
+    font-size: clamp(2.2rem, 5vw, 3.7rem);
+    line-height: 1.08;
+    max-width: 720px;
+}
+
+.icms-hero p {
+    color: rgba(255,255,255,.78);
+    max-width: 590px;
+    line-height: 1.8;
+}
+
+.icms-hero .section-eyebrow {
+    color: #b9d4ff;
+}
+
+.icms-hero .btn-light {
+    color: #173d70;
+    font-weight: 750;
+}
+
+.icms-metric {
+    padding: 18px 0;
+    border-bottom: 1px solid var(--icms-border);
+}
+
+.icms-metric:last-child {
+    border-bottom: 0;
+}
+
+.icms-metric-value {
+    color: var(--icms-navy);
+    font-size: 1.8rem;
+    font-weight: 800;
+}
+
+.icms-feature-card {
+    padding: 26px;
+    height: 100%;
+}
+
+.icms-feature-number {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 42px;
+    height: 42px;
+    margin-bottom: 18px;
+    border-radius: 12px;
+    background: #edf3fc;
+    color: var(--icms-primary);
+    font-weight: 800;
+}
+
+.icms-auth-shell {
+    max-width: 480px;
+    margin: 0 auto;
+}
+
+.icms-auth-card {
+    padding: clamp(24px, 5vw, 38px);
+    border-radius: 18px;
+    border: 1px solid var(--icms-border);
+    background: white;
+    box-shadow: 0 16px 45px rgba(20, 43, 73, .09);
+}
+
+.icms-auth-mark {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 48px;
+    height: 48px;
+    border-radius: 14px;
+    background: var(--icms-primary);
+    color: white;
+    font-size: 1.25rem;
+    font-weight: 800;
+}
+
+.icms-trust-note {
+    border-radius: 10px;
+    padding: 13px 15px;
+    background: #f3f6fb;
+    color: #63748a;
+    font-size: .84rem;
+    line-height: 1.6;
+}
+
+@media (max-width: 767px) {
+    .icms-hero {
+        border-radius: 16px;
+    }
+}
