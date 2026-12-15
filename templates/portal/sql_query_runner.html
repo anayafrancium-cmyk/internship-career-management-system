@@ -1,0 +1,94 @@
+{% extends "portal/base.html" %}
+
+{% block content %}
+<div class="container py-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
+        <div>
+            <h2 class="mb-1">Oracle SQL Console</h2>
+            <p class="text-muted mb-0">Run read-only queries against the ICMS database.</p>
+        </div>
+        <span class="badge text-bg-dark">Superuser only</span>
+    </div>
+
+    <div class="alert alert-warning" role="alert">
+        <strong>Restricted console:</strong>
+        Only SELECT and WITH statements are accepted. Results are capped at 200 rows.
+        Do not run untrusted SQL. This application-level filter is not a substitute
+        for a database account with read-only privileges.
+    </div>
+
+    <div class="card shadow-sm mb-4">
+        <div class="card-body">
+            <form method="post">
+                {% csrf_token %}
+                <label for="sql" class="form-label fw-semibold">SQL statement</label>
+                <textarea
+                    class="form-control font-monospace mb-3"
+                    id="sql"
+                    name="sql"
+                    rows="8"
+                    maxlength="10000"
+                    spellcheck="false"
+                    placeholder="SELECT TABLE_NAME FROM USER_TABLES ORDER BY TABLE_NAME"
+                >{{ sql }}</textarea>
+                <button type="submit" class="btn btn-primary">
+                    <i class="bi bi-play-fill"></i> Run query
+                </button>
+                <button type="button" class="btn btn-outline-secondary"
+                        onclick="document.getElementById('sql').value = 'SELECT TABLE_NAME FROM USER_TABLES ORDER BY TABLE_NAME';">
+                    Load example
+                </button>
+            </form>
+        </div>
+    </div>
+
+    {% if error %}
+        <div class="alert alert-danger" role="alert">
+            <strong>Query rejected or failed:</strong>
+            <pre class="mb-0 mt-2 text-wrap">{{ error }}</pre>
+        </div>
+    {% endif %}
+
+    {% if elapsed_ms != None %}
+        {% if not error %}
+            <div class="d-flex flex-wrap gap-3 align-items-center mb-3">
+                <span class="text-muted"><strong>{{ row_count }}</strong> rows returned</span>
+                <span class="text-muted"><strong>{{ elapsed_ms }} ms</strong> execution time</span>
+                {% if truncated %}
+                    <span class="badge text-bg-warning">Results limited to 200 rows</span>
+                {% endif %}
+            </div>
+
+            <div class="card shadow-sm">
+                <div class="card-header fw-semibold">Query results</div>
+                <div class="table-responsive">
+                    <table class="table table-striped table-hover table-sm mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                {% for column in columns %}
+                                    <th scope="col" class="text-nowrap">{{ column }}</th>
+                                {% endfor %}
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for row in rows %}
+                                <tr>
+                                    {% for cell in row %}
+                                        <td class="text-nowrap">{{ cell }}</td>
+                                    {% endfor %}
+                                </tr>
+                            {% empty %}
+                                <tr>
+                                    <td colspan="{{ columns|length }}" class="text-center text-muted py-4">
+                                        The query returned no rows.
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        {% endif %}
+    {% endif %}
+</div>
+{% endblock %}

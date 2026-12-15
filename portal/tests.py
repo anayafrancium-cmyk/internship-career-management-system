@@ -2834,3 +2834,140 @@ class OrganizationOnboardingTests(TestCase):
             self.assertFalse(form.is_valid())
             self.assertIn('password1', form.errors)
 
+import re
+from django.core import mail
+
+
+@override_settings(EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend')
+class StudentAccountActivationTests(TestCase):
+
+    def setUp(self):
+        self.student, old_user = make_student(
+            roll_no='CLAIM001',
+            email='claim001@university.edu',
+        )
+
+        self.student.user = None
+        self.student.save(update_fields=['user'])
+        old_user.delete()
+
+        self.admin = User.objects.create_superuser(
+            username='legacy_admin',
+            email='claim001@university.edu',
+            password='AdminStrongPassword123!',
+        )
+        self.student.user = self.admin
+        self.student.save(update_fields=['user'])
+
+        self.request_url = reverse('student_account_claim')
+
+    def request_code(self):
+        response = self.client.post(self.request_url, {
+            'action': 'send',
+            'roll_no': 'CLAIM001',
+            'email': 'claim001@university.edu',
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(mail.outbox), 1)
+
+        match = re.search(r'\b(\d{6})\b', mail.outbox[0].body)
+        self.assertIsNotNone(match)
+        return match.group(1)
+
+    def verify(self, otp):
+        return self.client.post(self.request_url, {
+            'action': 'verify',
+            'otp': otp,
+            'password1': 'NewStrongPassword123!',
+            'password2': 'NewStrongPassword123!',
+        })
+
+    def test_verified_claim_creates_student_account_and_preserves_admin(self):
+        otp = self.request_code()
+
+        response = self.verify(otp)
+
+        self.assertRedirects(response, reverse('student_dashboard'))
+
+        self.student.refresh_from_db()
+        self.admin.refresh_from_db()
+
+        self.assertEqual(self.student.user.username, 'CLAIM001')
+        self.assertTrue(self.admin.is_superuser)
+        self.assertTrue(self.student.user.check_password('NewStrongPassword123!'))
+        self.assertEqual(get_user_role(self.student.user), 'student')
+
+    def test_wrong_otp_does_not_create_account(self):
+        self.request_code()
+
+        response = self.verify('000000')
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(User.objects.filter(username='CLAIM001').count(), 0)
+
+        self.student.refresh_from_db()
+        self.assertEqual(self.student.user, self.admin)
+
+    def test_expired_otp_does_not_create_account(self):
+        self.request_code()
+
+        session = self.client.session
+        pending = session['careerbridge_student_claim']
+        pending['expires_at'] = 0
+        session['careerbridge_student_claim'] = pending
+        session.save()
+
+        response = self.verify('123456')
+
+        self.assertRedirects(response, self.request_url)
+        self.assertFalse(User.objects.filter(username='CLAIM001').exists())
+
+    def test_profile_linked_to_regular_user_cannot_be_claimed(self):
+        self.student.user = None
+        self.student.save(update_fields=['user'])
+
+        ordinary_user = User.objects.create_user(
+            username='already_claimed',
+            password='ExistingStrongPassword123!',
+        )
+        self.student.user = ordinary_user
+        self.student.save(update_fields=['user'])
+
+        response = self.client.post(self.request_url, {
+            'action': 'send',
+            'roll_no': 'CLAIM001',
+            'email': 'claim001@university.edu',
+        })
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(mail.outbox), 0)
+
+        self.student.refresh_from_db()
+        self.assertEqual(self.student.user, ordinary_user)
+
+    def test_new_student_can_open_and_submit_internship_application(self):
+        otp = self.request_code()
+        self.verify(otp)
+
+        self.student.refresh_from_db()
+        internship = make_internship()
+        resume = make_resume(self.student)
+
+        apply_url = reverse('apply', args=[internship.pk])
+
+        get_response = self.client.get(apply_url)
+        self.assertEqual(get_response.status_code, 200)
+
+        post_response = self.client.post(apply_url, {
+            'existing_resume': resume.pk,
+            'cover_letter': 'I am interested in this internship.',
+        })
+
+        self.assertRedirects(
+            post_response,
+            reverse('application_success'),
+        )
+
+        application = Application.objects.get()
+        self.assertEqual(application.student, self.student)
+        self.assertEqual(application.internship, internship)

@@ -5,12 +5,14 @@ and returns an HTML page.
 """
 
 import datetime
+import re
+import time
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError, transaction, connections
 from django.contrib import messages
-from django.http import FileResponse, Http404
+from django.http import FileResponse, Http404, HttpResponseForbidden
 from django.db.models import Count
 from .permissions import  role_required, system_admin_required
 from django.contrib.auth.decorators import login_required
@@ -704,21 +706,51 @@ def department_dashboard(request):
 
 @role_required('department')
 def department_program_list(request):
+    from django.core.paginator import Paginator
+    from django.db.models import Count, Q
+
     department = _get_department_for_user(request.user)
     if department is None:
         messages.error(request, 'No department profile is linked to your account.')
         return redirect('home')
 
-    programs = (
-        Program.objects.filter(department=department)
-        .order_by('program_name')
+    search_query = request.GET.get('q', '').strip()
+    degree_filter = request.GET.get('degree', '').strip()
+
+    programs = Program.objects.filter(
+        department=department
+    ).annotate(
+        student_count=Count('students')
     )
+
+    if search_query:
+        programs = programs.filter(
+            Q(program_name__icontains=search_query)
+            | Q(program_code__icontains=search_query)
+        )
+
+    valid_degrees = {
+        choice[0] for choice in Program.DEGREE_LEVEL_CHOICES
+    }
+
+    if degree_filter in valid_degrees:
+        programs = programs.filter(degree_level=degree_filter)
+    else:
+        degree_filter = ''
+
+    programs = programs.order_by('program_name')
+    total_programs = programs.count()
+    page_obj = Paginator(programs, 10).get_page(request.GET.get('page'))
 
     return render(request, 'portal/department/programs.html', {
         'department': department,
-        'programs': programs,
+        'programs': page_obj,
+        'page_obj': page_obj,
+        'search_query': search_query,
+        'degree_filter': degree_filter,
+        'degree_choices': Program.DEGREE_LEVEL_CHOICES,
+        'total_programs': total_programs,
     })
-
 
 @role_required('department')
 def department_program_create(request):
@@ -820,22 +852,62 @@ def department_program_delete(request, program_id):
 
 @role_required('department')
 def department_student_list(request):
+    from django.core.paginator import Paginator
+    from django.db.models import Q
+
     department = _get_department_for_user(request.user)
     if department is None:
         messages.error(request, 'No department profile is linked to your account.')
         return redirect('home')
 
-    students = (
-        Student.objects.filter(program__department=department)
-        .select_related('program')
-        .order_by('roll_no')
+    search_query = request.GET.get('q', '').strip()
+    program_filter = request.GET.get('program', '').strip()
+    semester_filter = request.GET.get('semester', '').strip()
+
+    students = Student.objects.filter(
+        program__department=department
+    ).select_related('program')
+
+    if search_query:
+        students = students.filter(
+            Q(name__icontains=search_query)
+            | Q(roll_no__icontains=search_query)
+            | Q(email__icontains=search_query)
+        )
+
+    allowed_program_ids = set(
+        Program.objects.filter(
+            department=department
+        ).values_list('pk', flat=True)
     )
+
+    if program_filter.isdigit() and int(program_filter) in allowed_program_ids:
+        students = students.filter(program_id=int(program_filter))
+    else:
+        program_filter = ''
+
+    if semester_filter.isdigit() and 1 <= int(semester_filter) <= 12:
+        students = students.filter(current_semester=int(semester_filter))
+    else:
+        semester_filter = ''
+
+    students = students.order_by('roll_no')
+    total_students = students.count()
+    page_obj = Paginator(students, 15).get_page(request.GET.get('page'))
 
     return render(request, 'portal/department/students.html', {
         'department': department,
-        'students': students,
+        'students': page_obj,
+        'page_obj': page_obj,
+        'search_query': search_query,
+        'program_filter': program_filter,
+        'semester_filter': semester_filter,
+        'program_choices': Program.objects.filter(
+            department=department
+        ).order_by('program_name'),
+        'semester_choices': range(1, 13),
+        'total_students': total_students,
     })
-
 
 @role_required('department')
 def department_student_create(request):
@@ -931,6 +1003,91 @@ def department_student_delete(request, student_id):
         )
 
     return redirect('department_student_list')
+
+
+
+
+@role_required('department')
+def department_application_list(request):
+    """Read-only recruitment monitoring for the authenticated department."""
+    from django.core.paginator import Paginator
+    from django.db.models import Prefetch, Q
+
+    department = _get_department_for_user(request.user)
+    if department is None:
+        messages.error(request, 'No department profile is linked to your account.')
+        return redirect('home')
+
+    search_query = request.GET.get('q', '').strip()
+    status_filter = request.GET.get('status', '').strip()
+    program_filter = request.GET.get('program', '').strip()
+
+    applications = Application.objects.filter(
+        student__program__department=department
+    ).select_related(
+        'student',
+        'student__program',
+        'internship',
+        'internship__company',
+        'status',
+        'offer',
+    ).prefetch_related(
+        Prefetch(
+            'interviews',
+            queryset=Interview.objects.order_by('-interview_date'),
+            to_attr='department_interviews',
+        )
+    )
+
+    if search_query:
+        applications = applications.filter(
+            Q(student__name__icontains=search_query)
+            | Q(student__roll_no__icontains=search_query)
+            | Q(student__email__icontains=search_query)
+            | Q(internship__title__icontains=search_query)
+            | Q(internship__company__name__icontains=search_query)
+        )
+
+    valid_status_ids = set(
+        ApplicationStatus.objects.values_list('pk', flat=True)
+    )
+    if status_filter.isdigit() and int(status_filter) in valid_status_ids:
+        applications = applications.filter(status_id=int(status_filter))
+    else:
+        status_filter = ''
+
+    department_programs = Program.objects.filter(
+        department=department
+    ).order_by('program_name')
+
+    valid_program_ids = set(
+        department_programs.values_list('pk', flat=True)
+    )
+    if program_filter.isdigit() and int(program_filter) in valid_program_ids:
+        applications = applications.filter(
+            student__program_id=int(program_filter)
+        )
+    else:
+        program_filter = ''
+
+    applications = applications.order_by('-applied_at', '-pk')
+
+    total_applications = applications.count()
+    page_obj = Paginator(applications, 15).get_page(
+        request.GET.get('page')
+    )
+
+    return render(request, 'portal/department/applications.html', {
+        'department': department,
+        'applications': page_obj,
+        'page_obj': page_obj,
+        'search_query': search_query,
+        'status_filter': status_filter,
+        'program_filter': program_filter,
+        'status_choices': ApplicationStatus.objects.order_by('name'),
+        'program_choices': department_programs,
+        'total_applications': total_applications,
+    })
 
 
 # ---------- COMPANY MANAGEMENT ----------
@@ -2177,3 +2334,112 @@ def student_resume_delete(request, resume_id):
 
     messages.success(request, 'Resume deleted.')
     return redirect('student_resume_list')
+
+# Secure student account activation flow.
+from .student_onboarding import student_account_claim
+
+
+@login_required
+@system_admin_required
+def sql_query_runner(request):
+    """Superuser-only, guarded read-only SQL console for Oracle."""
+    if not request.user.is_superuser:
+        return HttpResponseForbidden("Superuser access required.")
+
+    sql = ""
+    columns = []
+    rows = []
+    error = None
+    row_count = 0
+    elapsed_ms = None
+    truncated = False
+
+    if request.method == "POST":
+        sql = request.POST.get("sql", "").strip()
+
+        if not sql:
+            error = "Enter a SQL query."
+        elif len(sql) > 10000:
+            error = "Query exceeds the 10,000-character limit."
+        else:
+            query = sql.rstrip()
+
+            # Permit one optional trailing semicolon only.
+            if query.endswith(";"):
+                query = query[:-1].rstrip()
+
+            if not query:
+                error = "Enter a SQL query."
+            elif ";" in query:
+                error = "Multiple SQL statements are not allowed."
+            elif re.search(r"--|/\*|\*/", query):
+                error = "SQL comments are not allowed."
+            elif not re.match(r"^(SELECT|WITH)\b", query, re.IGNORECASE):
+                error = "Only SELECT and WITH queries are allowed."
+            elif re.search(
+                r"\b(INSERT|UPDATE|DELETE|MERGE|DROP|ALTER|CREATE|"
+                r"TRUNCATE|GRANT|REVOKE|COMMIT|ROLLBACK|SAVEPOINT|"
+                r"BEGIN|DECLARE|EXECUTE|CALL|LOCK|FLASHBACK|PURGE|"
+                r"AUDIT|NOAUDIT|RENAME|ANALYZE|ASSOCIATE|DISASSOCIATE|"
+                r"FUNCTION|PROCEDURE|PACKAGE|JAVA)\b",
+                query,
+                re.IGNORECASE,
+            ):
+                error = "The query contains a prohibited SQL operation or keyword."
+            elif re.search(r"\bFOR\s+UPDATE\b|\bNEXTVAL\b|\bCURRVAL\b", query, re.IGNORECASE):
+                error = "Locking clauses and sequence state access are not allowed."
+            elif re.search(r"\b(DBMS_|UTL_|HTTPURITYPE|EXTPROC|ORDSYS\.)", query, re.IGNORECASE):
+                error = "Access to potentially dangerous Oracle packages is blocked."
+            elif "@" in query or ":" in query:
+                error = "Database links and bind-variable syntax are not supported."
+            else:
+                started = time.perf_counter()
+                try:
+                    with connections["default"].cursor() as cursor:
+                        cursor.arraysize = 201
+                        cursor.execute(query)
+
+                        if cursor.description is None:
+                            raise ValueError("The statement did not return a result set.")
+
+                        columns = [description[0] for description in cursor.description]
+                        fetched = cursor.fetchmany(201)
+                        truncated = len(fetched) > 200
+                        fetched = fetched[:200]
+
+                        def display_value(value):
+                            if value is None:
+                                return "NULL"
+                            if hasattr(value, "read"):
+                                value = value.read()
+                            if isinstance(value, bytes):
+                                return value.decode("utf-8", errors="replace")
+                            return str(value)
+
+                        rows = [
+                            [display_value(value) for value in record]
+                            for record in fetched
+                        ]
+                        row_count = len(rows)
+
+                except Exception as exc:
+                    columns = []
+                    rows = []
+                    row_count = 0
+                    error = str(exc)
+
+                elapsed_ms = round((time.perf_counter() - started) * 1000, 2)
+
+    return render(
+        request,
+        "portal/sql_query_runner.html",
+        {
+            "sql": sql,
+            "columns": columns,
+            "rows": rows,
+            "row_count": row_count,
+            "elapsed_ms": elapsed_ms,
+            "error": error,
+            "truncated": truncated,
+        },
+    )

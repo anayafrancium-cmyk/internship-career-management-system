@@ -1,0 +1,242 @@
+{% extends "portal/base.html" %}
+
+{% block title %}Recruitment Workspace | ICMS{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+        <div>
+            <p class="text-primary fw-semibold small text-uppercase mb-1">
+                Department Portal
+            </p>
+            <h2 class="fw-bold mb-1">Recruitment Workspace</h2>
+            <p class="text-muted mb-0">
+                Monitor applications submitted by students in {{ department.department_name }}.
+            </p>
+        </div>
+        <a href="{% url 'department_dashboard' %}" class="btn btn-outline-secondary">
+            Back to Dashboard
+        </a>
+    </div>
+
+    <div class="row g-3 mb-4">
+        <div class="col-sm-6 col-lg-4">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <div class="text-muted small mb-2">Matching applications</div>
+                    <div class="fs-2 fw-bold">{{ total_applications }}</div>
+                    <div class="small text-muted">Based on the current filters</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-lg-4">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <div class="text-muted small mb-2">Departments programs</div>
+                    <div class="fs-2 fw-bold">{{ program_choices|length }}</div>
+                    <div class="small text-muted">Programs available for filtering</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-lg-4">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <div class="text-muted small mb-2">Current page</div>
+                    <div class="fs-2 fw-bold">{{ page_obj.number }}</div>
+                    <div class="small text-muted">Of {{ page_obj.paginator.num_pages }} pages</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-body">
+            <form method="get" class="row g-3 align-items-end">
+                <div class="col-lg-5">
+                    <label for="application-search" class="form-label fw-semibold">
+                        Search recruitment records
+                    </label>
+                    <input
+                        id="application-search"
+                        type="search"
+                        name="q"
+                        value="{{ search_query }}"
+                        class="form-control"
+                        placeholder="Student, roll number, internship, company..."
+                    >
+                </div>
+
+                <div class="col-md-5 col-lg-3">
+                    <label for="application-status" class="form-label fw-semibold">
+                        Application status
+                    </label>
+                    <select id="application-status" name="status" class="form-select">
+                        <option value="">All statuses</option>
+                        {% for status in status_choices %}
+                            <option value="{{ status.pk }}"
+                                {% if status_filter == status.pk|stringformat:"s" %}selected{% endif %}>
+                                {{ status.name }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="col-md-5 col-lg-2">
+                    <label for="application-program" class="form-label fw-semibold">
+                        Academic program
+                    </label>
+                    <select id="application-program" name="program" class="form-select">
+                        <option value="">All programs</option>
+                        {% for program in program_choices %}
+                            <option value="{{ program.pk }}"
+                                {% if program_filter == program.pk|stringformat:"s" %}selected{% endif %}>
+                                {{ program.program_name }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="col-md-2 col-lg-2 d-flex gap-2">
+                    <button type="submit" class="btn btn-primary flex-grow-1">
+                        Filter
+                    </button>
+                    <a href="{% url 'department_application_list' %}"
+                       class="btn btn-outline-secondary">
+                        Reset
+                    </a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="card border-0 shadow-sm">
+        <div class="card-header bg-white border-0 pt-3 px-3">
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <div>
+                    <h5 class="fw-bold mb-1">Student applications</h5>
+                    <p class="text-muted small mb-0">
+                        Interview and offer progress is displayed for monitoring.
+                    </p>
+                </div>
+                <span class="badge text-bg-light">
+                    {{ total_applications }} records
+                </span>
+            </div>
+        </div>
+
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th class="ps-3">Student</th>
+                        <th>Program</th>
+                        <th>Internship</th>
+                        <th>Company</th>
+                        <th>Applied</th>
+                        <th>Status</th>
+                        <th>Interviews</th>
+                        <th>Offer</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for application in applications %}
+                        <tr>
+                            <td class="ps-3">
+                                <div class="fw-semibold">{{ application.student.name }}</div>
+                                <div class="small text-muted">
+                                    {{ application.student.roll_no }}
+                                </div>
+                                <div class="small text-muted">
+                                    {{ application.student.email }}
+                                </div>
+                            </td>
+                            <td>{{ application.student.program.program_name }}</td>
+                            <td>{{ application.internship.title }}</td>
+                            <td>{{ application.internship.company.name }}</td>
+                            <td class="text-nowrap">
+                                {{ application.applied_at|date:"M j, Y" }}
+                            </td>
+                            <td>
+                                <span class="badge bg-secondary-subtle text-secondary">
+                                    {{ application.status.name }}
+                                </span>
+                            </td>
+                            <td>
+                                <div class="fw-semibold">
+                                    {{ application.department_interviews|length }}
+                                </div>
+                                {% if application.department_interviews %}
+                                    <div class="small text-muted">
+                                        Latest:
+                                        {{ application.department_interviews.0.result|title }}
+                                    </div>
+                                {% else %}
+                                    <div class="small text-muted">No interview</div>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if application.offer %}
+                                    <span class="badge bg-info-subtle text-info-emphasis">
+                                        {{ application.offer.get_status_display }}
+                                    </span>
+                                {% else %}
+                                    <span class="text-muted small">Not issued</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                    {% empty %}
+                        <tr>
+                            <td colspan="8" class="text-center py-5">
+                                <h6 class="fw-semibold">No applications found</h6>
+                                <p class="text-muted mb-0">
+                                    Try changing your search or filters.
+                                </p>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        {% if page_obj.has_other_pages %}
+            <div class="card-footer bg-white border-0 py-3">
+                <nav aria-label="Recruitment pagination">
+                    <ul class="pagination justify-content-center mb-0">
+                        {% if page_obj.has_previous %}
+                            <li class="page-item">
+                                <a class="page-link"
+                                   href="?q={{ search_query|urlencode }}&status={{ status_filter }}&program={{ program_filter }}&page={{ page_obj.previous_page_number }}">
+                                    Previous
+                                </a>
+                            </li>
+                        {% endif %}
+
+                        <li class="page-item active">
+                            <span class="page-link">
+                                {{ page_obj.number }} / {{ page_obj.paginator.num_pages }}
+                            </span>
+                        </li>
+
+                        {% if page_obj.has_next %}
+                            <li class="page-item">
+                                <a class="page-link"
+                                   href="?q={{ search_query|urlencode }}&status={{ status_filter }}&program={{ program_filter }}&page={{ page_obj.next_page_number }}">
+                                    Next
+                                </a>
+                            </li>
+                        {% endif %}
+                    </ul>
+                </nav>
+            </div>
+        {% endif %}
+    </div>
+
+    <div class="alert alert-light border mt-4 small mb-0">
+        <strong>Access policy:</strong>
+        This workspace is read-only. Companies manage application decisions,
+        interviews, and offers through their company portal.
+    </div>
+
+</div>
+{% endblock %}

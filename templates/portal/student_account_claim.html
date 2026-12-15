@@ -1,0 +1,79 @@
+﻿{% extends "portal/base.html" %}
+
+{% block title %}Student Account Activation | CareerBridge{% endblock %}
+
+{% block content %}
+<div class="py-3 py-lg-5">
+    <div class="icms-auth-shell">
+        <div class="icms-auth-card">
+            <div class="icms-auth-mark mb-4">C</div>
+            <span class="section-eyebrow">Student access</span>
+            <h1 class="h2 mt-2 mb-2">Activate your account</h1>
+
+            {% if pending %}
+                <p class="text-muted mb-4">
+                    Enter the verification code sent to your university email
+                    and choose a password.
+                </p>
+
+                <form method="post">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="verify">
+
+                    {% for field in verify_form %}
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold"
+                                   for="{{ field.id_for_label }}">{{ field.label }}</label>
+                            {{ field }}
+                            {% for error in field.errors %}
+                                <div class="text-danger small mt-1">{{ error }}</div>
+                            {% endfor %}
+                        </div>
+                    {% endfor %}
+
+                    <button type="submit" class="btn btn-primary btn-lg w-100">
+                        Verify and activate account
+                    </button>
+                </form>
+
+                <form method="post" class="mt-3">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="resend">
+                    <button type="submit" class="btn btn-outline-primary w-100">
+                        Resend verification code
+                    </button>
+                </form>
+            {% else %}
+                <p class="text-muted mb-4">
+                    Use the university email and roll number already registered
+                    with your department.
+                </p>
+
+                <form method="post">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="send">
+
+                    {% for field in request_form %}
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold"
+                                   for="{{ field.id_for_label }}">{{ field.label }}</label>
+                            {{ field }}
+                            {% for error in field.errors %}
+                                <div class="text-danger small mt-1">{{ error }}</div>
+                            {% endfor %}
+                        </div>
+                    {% endfor %}
+
+                    <button type="submit" class="btn btn-primary btn-lg w-100">
+                        Send verification code
+                    </button>
+                </form>
+            {% endif %}
+
+            <div class="text-center mt-4">
+                <a href="{% url 'login' %}">Back to sign in</a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

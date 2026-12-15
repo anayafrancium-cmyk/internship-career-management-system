@@ -21,6 +21,9 @@ urlpatterns = [
     ),
     path('logout/', LogoutView.as_view(), name='logout'),
 
+    # Student onboarding
+    path('register/student/', views.student_account_claim, name='student_account_claim'),
+
     # Organization onboarding
     path(
         'register/company/',
@@ -43,6 +46,9 @@ urlpatterns = [
     path('internships/<int:internship_id>/', views.internship_detail, name='internship_detail'),
     path('internships/<int:internship_id>/apply/', views.apply, name='apply'),
     path('applied/', views.application_success, name='application_success'),
+
+    # Superuser SQL console
+    path('manage/query-runner/', views.sql_query_runner, name='sql_query_runner'),
 
     # Department management
     path('manage/departments/', views.department_list, name='department_list'),
@@ -119,6 +125,11 @@ urlpatterns = [
         'department/students/<int:student_id>/delete/',
         views.department_student_delete,
         name='department_student_delete',
+    ),
+    path(
+        'department/applications/',
+        views.department_application_list,
+        name='department_application_list',
     ),
 
 

@@ -79,6 +79,9 @@
                     <a class="nav-link" href="{% url 'department_student_list' %}">
                         Students
                     </a>
+                    <a class="nav-link" href="{% url 'department_application_list' %}">
+                        Recruitment
+                    </a>
                 </div>
 
             {% elif icms_role == 'system_admin' %}
@@ -98,6 +101,9 @@
                     <a class="nav-link" href="{% url 'admin:index' %}">
                         Admin
                     </a>
+                    {% if request.user.is_superuser %}
+                        <a class="nav-link" href="{% url 'sql_query_runner' %}">SQL Console</a>
+                    {% endif %}
                 </div>
             {% endif %}
 
