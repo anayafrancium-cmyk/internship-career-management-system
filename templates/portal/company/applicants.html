@@ -37,7 +37,7 @@
 
         <div class="card-body">
             {% for application in applications %}
-                <div class="border rounded p-3 mb-3">
+                <article class="content-panel p-3 p-md-4 mb-3">
 
                     <div class="d-flex justify-content-between flex-wrap">
                         <div>
@@ -60,7 +60,7 @@
                         </div>
 
                         <div>
-                            <span class="badge bg-primary">
+                            <span class="badge text-bg-primary px-3 py-2">
                                 {{ application.status.name }}
                             </span>
                         </div>
@@ -118,7 +118,7 @@
                         </div>
                     </form>
 
-<div class="mt-3 d-flex gap-2 flex-wrap">
+<div class="mt-3 pt-3 border-top d-flex gap-2 flex-wrap">
     <a href="{% url 'company_interview_create' application.id %}"
        class="btn btn-outline-primary btn-sm">
         Schedule Interview
@@ -132,7 +132,7 @@
     {% endif %}
 </div>
 
-                </div>
+                </article>
             {% empty %}
                 <div class="text-center text-muted py-5">
                     <h5>No applications received yet.</h5>
