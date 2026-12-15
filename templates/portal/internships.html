@@ -1,50 +1,69 @@
- {% extends 'portal/base.html' %}
+{% extends "portal/base.html" %}
+
+{% block title %}Explore Internships | ICMS{% endblock %}
 
 {% block content %}
-<div class="container mt-4">
+<div class="icms-page-heading">
+    <span class="section-eyebrow">Career opportunities</span>
+    <h1>Find your next opportunity.</h1>
+    <p class="mb-0">Explore internships published by organizations across the university network.</p>
+</div>
 
-    <h2>Available Internships</h2>
-
+<div class="row g-4">
     {% if internships %}
-        <div class="row">
-            {% for internship in internships %}
-                <div class="col-md-6 mb-4">
-                    <div class="card h-100">
-                        <div class="card-body">
-                            <h5 class="card-title">{{ internship.title }}</h5>
-                            <h6 class="card-subtitle mb-2 text-muted">
-                                {{ internship.company.name }}
-                            </h6>
+        {% for internship in internships %}
+            <div class="col-md-6 col-xl-4">
+                <article class="card icms-listing-card">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-start gap-2">
+                            <span class="badge text-bg-primary">Internship</span>
+                            {% if internship.status %}
+                                <span class="small text-muted">{{ internship.get_status_display }}</span>
+                            {% endif %}
+                        </div>
 
-                            <p class="card-text">
-                                {{ internship.description|truncatewords:25 }}
-                            </p>
+                        <div class="icms-listing-title">{{ internship.title }}</div>
+                        <div class="icms-listing-company">{{ internship.company.name }}</div>
 
-                            <p><strong>Location:</strong> {{ internship.location }}</p>
+                        <p class="listing-description mt-3 mb-3">
+                            {{ internship.description|truncatewords:30 }}
+                        </p>
 
-                            <p>
+                        <div class="icms-meta mb-3">
+                            <span><strong>Location:</strong> {{ internship.location|default:"Not specified" }}</span>
+                            <span>
                                 <strong>Stipend:</strong>
                                 {% if internship.stipend is not None %}
                                     {{ internship.stipend }}
                                 {% else %}
                                     Not specified
                                 {% endif %}
-                            </p>
-
-                            <p><strong>Deadline:</strong> {{ internship.deadline }}</p>
-
-                            <a href="{% url 'internship_detail' internship.id %}"
-                               class="btn btn-primary">
-                                View Details
-                            </a>
+                            </span>
+                            <span>
+                                <strong>Deadline:</strong>
+                                {% if internship.deadline %}
+                                    {{ internship.deadline|date:"M d, Y" }}
+                                {% else %}
+                                    Not specified
+                                {% endif %}
+                            </span>
                         </div>
-                    </div>
-                </div>
-            {% endfor %}
-        </div>
-    {% else %}
-        <p>No internships are currently available.</p>
-    {% endif %}
 
+                        <a href="{% url 'internship_detail' internship.id %}"
+                           class="btn btn-primary w-100 mt-auto">
+                            View opportunity
+                        </a>
+                    </div>
+                </article>
+            </div>
+        {% endfor %}
+    {% else %}
+        <div class="col-12">
+            <div class="content-panel empty-state">
+                <h5>No internships available right now</h5>
+                <p class="mb-0">New opportunities will appear here when organizations publish them.</p>
+            </div>
+        </div>
+    {% endif %}
 </div>
 {% endblock %}
